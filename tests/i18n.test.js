@@ -95,3 +95,14 @@ test('German, Italian, Portuguese: interface, countries, genres and TMDB languag
   }
   setLang('fr');
 });
+
+test('title counts use the singular for one title', () => {
+  const singular = { fr: '1 titre)', en: '1 title)', es: '1 título)', de: '1 Titel)', it: '1 titolo)', pt: '1 título)', ary: '1 titre)' };
+  for (const [code] of LANGS) {
+    setLang(code);
+    assert.ok(t('sendLists')(1).endsWith(singular[code]), `${code}: ${t('sendLists')(1)}`);
+    assert.ok(!t('sendLists')(2).endsWith(singular[code]), `${code}: ${t('sendLists')(2)}`);
+    assert.ok(t('pairGot')(1).includes(singular[code]), `${code}: ${t('pairGot')(1)}`);
+    assert.ok(!/\b1 (titres|titles|títulos|titoli)\b/.test(t('imported')(1)), `${code}: ${t('imported')(1)}`);
+  }
+});
