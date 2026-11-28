@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Automated UI tests with Playwright (`npm run test:ui`) on three devices: phone (Pixel 7), desktop (1440×900) and TV (1920×1080 with a Samsung Tizen browser, so TV mode switches on by itself). They cover mood, title and voice search, trending, genres, lists, the title page (lists, rating, country, trailer, cast), person pages, light and dark themes, display and language settings, "To watch" alerts, remote-control navigation (arrows, OK, Back, Tizen and webOS Back keys), the welcome screen and the phone-to-TV transfer, where the phone really scans the QR code shown on screen.
+- TMDB, poster images, YouTube and the ntfy.sh relay are mocked with invented titles and people: the tests need no key and no network.
+- Each run saves a screenshot of every screen per device in `ui-screens/`; GitHub Actions runs the UI tests on every pull request and keeps the screenshots as a downloadable artifact.
+
 ## 0.16.0 (November 2026)
 - The codebase is now fully in English: comments, identifiers, CSS class names, tests, docs and file names (`docs/home.*.png`, `.github/ISSUE_TEMPLATE/idea.md`). The interface stays available in 7 languages.
 - English page addresses: `#mood`, `#trending`, `#genres`, `#lists`, `#settings`, `#person/<id>`. The old French addresses (`#envie`, `#tendances`, `#listes`, `#reglages`, `#personne/<id>`) still work and redirect to the new ones.

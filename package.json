@@ -7,11 +7,14 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "test": "node --test \"tests/*.test.js\"",
-    "captures": "node scripts/captures.mjs"
+    "captures": "node scripts/captures.mjs",
+    "test:ui": "playwright test"
   },
   "license": "MIT",
   "devDependencies": {
+    "@playwright/test": "^1.49.0",
     "gifenc": "^1.0.3",
+    "jsqr": "^1.4.0",
     "playwright": "^1.49.0",
     "pngjs": "^7.0.0"
   }

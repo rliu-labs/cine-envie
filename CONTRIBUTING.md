@@ -12,9 +12,16 @@ Thanks for your interest! Ciné‑Envie is a small personal project, but ideas a
    ```
    npm test
    ```
+4. For changes to the interface, run the UI tests too (phone, desktop and TV layouts, with a mocked TMDB, so no key is needed):
+   ```
+   npm install
+   npx playwright install chromium
+   npm run test:ui
+   ```
+   Screenshots of every screen land in `ui-screens/<device>/` and the HTML report in `playwright-report/`. The same screenshots are attached to every GitHub Actions run (artifact `ui-screens`).
 
 ## Project principles
-- **No dependencies, no build step for the app**: plain HTML, CSS and native JavaScript modules. npm packages are only used for tooling (screenshots).
+- **No dependencies, no build step for the app**: plain HTML, CSS and native JavaScript modules. npm packages are only used for tooling (screenshots and UI tests).
 - **Nothing server-side**: the TMDB key and the lists stay in the user's browser.
 - **English in the code**: comments, identifiers, commit messages and docs are written in English. User-facing text lives in `js/i18n.js` and must exist in all 7 languages.
 - **Legal**: only official streaming offers are shown.
