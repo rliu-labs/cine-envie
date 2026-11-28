@@ -114,14 +114,42 @@ export function diffTrending(items) {
   return (it) => !firstRun && !before.has(itemKey(it));
 }
 
+// Imported data (backup file or QR transfer) is untrusted: keep only well-formed entries,
+// with each field coerced to the expected type, so that nothing unexpected reaches the page.
+const LIST_KEY = /^(movie|tv):\d{1,10}$/;
+const PATH = /^\/[\w.-]{1,200}$/;
+const str = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+export function cleanEntry(k, e) {
+  if (!LIST_KEY.test(k) || !e || typeof e !== 'object' || !['towatch', 'seen'].includes(e.status)) return null;
+  const [type, id] = k.split(':');
+  const rating = Math.round(num(e.rating));
+  return {
+    id: Number(id), media_type: type,
+    title: str(e.title), poster_path: PATH.test(e.poster_path || '') ? e.poster_path : null,
+    date: /^\d{4}(-\d{2}-\d{2})?$/.test(e.date || '') ? e.date : '',
+    vote_average: Math.min(10, Math.max(0, num(e.vote_average))),
+    genre_ids: Array.isArray(e.genre_ids) ? e.genre_ids.map(Number).filter((g) => Number.isInteger(g) && g > 0).slice(0, 20) : [],
+    status: e.status, updatedAt: num(e.updatedAt),
+    ...(e.status === 'seen' && rating >= 1 && rating <= 5 ? { rating } : {}),
+  };
+}
+const cleanIds = (ids) => (Array.isArray(ids) ? [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 200) : []);
+
 export function exportData() {
   return JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), list: getList() }, null, 2);
 }
 export function importData(json) {
   const data = JSON.parse(json);
   if (!data || typeof data.list !== 'object') throw Object.assign(new Error('Unrecognised file'), { code: 'errBadFile' });
-  write(K.list, { ...getList(), ...data.list });
-  return Object.keys(data.list).length;
+  const list = getList();
+  let n = 0;
+  for (const [k, e] of Object.entries(data.list)) {
+    const c = cleanEntry(k, e);
+    if (c) { list[k] = c; n++; }
+  }
+  write(K.list, list);
+  return n;
 }
 
 // Transfer to another device (QR code): TMDB key, language, country, services, theme and, optionally, the lists.
@@ -137,17 +165,24 @@ export function exportTransfer(withLists = true) {
 export function importTransfer(d) {
   if (!d || d.v !== 1) throw new Error('Unrecognised transfer');
   if (typeof d.key === 'string' && d.key.trim()) setKey(d.key);
-  if (typeof d.lang === 'string' && d.lang) setLang(d.lang);
+  if (/^[a-z]{2,3}$/.test(d.lang || '')) setLang(d.lang);
   if (/^[A-Z]{2}$/.test(d.region || '')) setRegion(d.region);
   if (['auto', 'light', 'dark'].includes(d.theme)) setTheme(d.theme);
-  if (d.providers && typeof d.providers === 'object') write(K.providers, d.providers);
+  if (d.providers && typeof d.providers === 'object' && !Array.isArray(d.providers)) {
+    const providers = {};
+    for (const [region, ids] of Object.entries(d.providers)) if (/^[A-Z]{2}$/.test(region)) providers[region] = cleanIds(ids);
+    write(K.providers, providers);
+  }
   if (['movie', 'tv', 'all'].includes(d.mediaType)) setMediaType(d.mediaType);
   if (!d.list || typeof d.list !== 'object') return 0;
   const list = getList();
+  let n = 0;
   for (const [k, e] of Object.entries(d.list)) {
-    if (!/^(movie|tv):\d+$/.test(k) || !e || typeof e !== 'object') continue;
-    if (!list[k] || (e.updatedAt || 0) > (list[k].updatedAt || 0)) list[k] = e;
+    const c = cleanEntry(k, e);
+    if (!c) continue;
+    n++;
+    if (!list[k] || c.updatedAt > (list[k].updatedAt || 0)) list[k] = c;
   }
   write(K.list, list);
-  return Object.keys(d.list).length;
+  return n;
 }

@@ -329,3 +329,4 @@ html.tv .person-head .face, html.tv .sk-face { width: 12rem; height: 12rem; }
 html.tv .cast .person:focus { outline: none; box-shadow: none; background: none; }
 html.tv .cast .person:focus img, html.tv .cast .person:focus .noface { outline: .25rem solid var(--focus); outline-offset: .2rem; }
 html.tv .cast .person:focus strong { text-decoration: underline; }
+.warn { border-left: 3px solid #e0a020; padding: .5rem .8rem; border-radius: 6px; background: rgba(224, 160, 32, .12); }
