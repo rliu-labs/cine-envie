@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Security audit fixes: the app refuses to run inside another site's frame (clickjacking); the "Send to the other device" page warns that a link sent by someone else would deliver your key to them; imported backups and QR transfers are validated field by field; the "All offers" link only opens https addresses.
+- Service worker: the poster cache is capped at 400 images, and error responses are no longer cached.
+- GitHub Actions: read-only token, actions pinned to a commit, and `npm ci` from a new `package-lock.json`.
+- SECURITY.md: voice search, metadata seen by ntfy.sh, transfer links and the shared `github.io` storage are now documented.
 - Automated UI tests with Playwright (`npm run test:ui`) on three devices: phone (Pixel 7), desktop (1440×900) and TV (1920×1080 with a Samsung Tizen browser, so TV mode switches on by itself). They cover mood, title and voice search, trending, genres, lists, the title page (lists, rating, country, trailer, cast), person pages, light and dark themes, display and language settings, "To watch" alerts, remote-control navigation (arrows, OK, Back, Tizen and webOS Back keys), the welcome screen and the phone-to-TV transfer, where the phone really scans the QR code shown on screen.
 - TMDB, poster images, YouTube and the ntfy.sh relay are mocked with invented titles and people: the tests need no key and no network.
 - Each run saves a screenshot of every screen per device in `ui-screens/`; GitHub Actions runs the UI tests on every pull request and keeps the screenshots as a downloadable artifact.

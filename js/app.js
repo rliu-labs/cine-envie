@@ -1,11 +1,11 @@
-import { parseMood, scoreItem, genreMaps, buildProfile } from './mood.js?v=22';
-import * as api from './tmdb.js?v=22';
-import * as store from './store.js?v=22';
-import { resolveTv, setTv, isTv } from './tv.js?v=22';
-import { qrSvg } from './qr.js?v=22';
-import * as pair from './pair.js?v=22';
-import * as alerts from './alerts.js?v=22';
-import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions } from './i18n.js?v=22';
+import { parseMood, scoreItem, genreMaps, buildProfile } from './mood.js?v=23';
+import * as api from './tmdb.js?v=23';
+import * as store from './store.js?v=23';
+import { resolveTv, setTv, isTv } from './tv.js?v=23';
+import { qrSvg } from './qr.js?v=23';
+import * as pair from './pair.js?v=23';
+import * as alerts from './alerts.js?v=23';
+import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions } from './i18n.js?v=23';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -270,6 +270,7 @@ function viewPair(s) {
     <section class="panel">
       <h2>${t('sendTitle')}</h2>
       <p>${t('sendIntro')}</p>
+      <p class="warn" role="note">⚠️ ${t('sendWarn')}</p>
       <label class="check"><input type="checkbox" id="sendLists" ${n ? 'checked' : ''}> ${esc(t('sendLists')(n))}</label>
       <div class="row"><button type="button" class="primary" id="sendGo">${t('sendBtn')}</button><a class="btn" href="#mood">${t('cancel')}</a></div>
       <p class="hint" id="sendMsg" role="status"></p>
@@ -816,7 +817,7 @@ async function openDetail(type, id) {
             ${castBlock}
             <div class="row where"><h3>${t('whereIn')}</h3>${countrySelect('detailCountry')}</div>
             ${offers || `<p class="hint">${t('noOffer')}</p>`}
-            ${prov.link ? `<p class="hint"><a href="${esc(prov.link)}" target="_blank" rel="noopener">${t('allOffers')}</a></p>` : ''}
+            ${/^https:\/\//.test(prov.link || '') ? `<p class="hint"><a href="${esc(prov.link)}" target="_blank" rel="noopener">${t('allOffers')}</a></p>` : ''}
           </div>
         </div>`;
       $('.close', dlg).addEventListener('click', () => dlg.close());
@@ -948,7 +949,15 @@ async function checkAlerts() {
 const ROUTES = { '#mood': viewMood, '#trending': viewTrending, '#genres': viewGenres, '#lists': viewLists, '#settings': viewSettings };
 // Addresses from before v0.16 (French route names), kept so that bookmarks and installed apps still work.
 const LEGACY_ROUTES = { '#envie': '#mood', '#tendances': '#trending', '#listes': '#lists', '#reglages': '#settings' };
+// Clickjacking guard: GitHub Pages cannot send frame-ancestors / X-Frame-Options headers (and CSP
+// frame-ancestors is ignored in a <meta> tag), so refuse to run inside another site's frame.
+const framed = typeof window !== 'undefined' && window.top !== window.self;
 function route() {
+  if (framed) {
+    document.querySelector('header nav')?.remove();
+    view.innerHTML = `<section class="panel"><h2>🎬 <a href="${esc(location.href.split('#')[0])}" target="_blank" rel="noopener">Ciné‑Envie ↗</a></h2></section>`;
+    return;
+  }
   const renamed = LEGACY_ROUTES[location.hash] || location.hash.replace(/^#personne\//, '#person/');
   if (renamed !== location.hash) history.replaceState(null, '', renamed);
   stopListen?.(); stopListen = null;
