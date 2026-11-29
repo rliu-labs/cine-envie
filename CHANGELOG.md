@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Title counts now use the singular for one title in every language (for example "Also send my lists (1 title)", "1 title imported").
 - Security audit fixes: the app refuses to run inside another site's frame (clickjacking); the "Send to the other device" page warns that a link sent by someone else would deliver your key to them; imported backups and QR transfers are validated field by field; the "All offers" link only opens https addresses.
 - Service worker: the poster cache is capped at 400 images, and error responses are no longer cached.
 - GitHub Actions: read-only token, actions pinned to a commit, and `npm ci` from a new `package-lock.json`.
