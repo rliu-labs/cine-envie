@@ -133,9 +133,19 @@ small.mine { color: var(--new); letter-spacing: .05em; }
 .pchip img { width: 20px; height: 20px; border-radius: 5px; }
 .tchip.on, .pchip.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 .filters .more { font-size: .9rem; padding: 0 .3rem; }
+.dpanel { border-top: 1px solid var(--bg3); padding-top: .5rem; }
+.dpanel > summary { cursor: pointer; color: var(--mut); font-size: .9rem; font-weight: 600; padding: .15rem 0; width: fit-content; border-radius: 6px; }
+.dpanel[open] > summary { margin-bottom: .5rem; }
+.dpanel .frow + .frow { margin-top: .45rem; }
+.dpanel .fchips { flex: 1; min-width: 0; }
+.dcount { display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .3rem; margin-left: .3rem; border-radius: 999px; background: var(--acc); color: #fff; font-size: .75rem; }
+.dchip { display: inline-flex; align-items: center; padding: .35rem .75rem; border-radius: 999px; background: var(--bg); border: 1px solid var(--bg3); font-size: .9rem; }
+.dchip.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.dreset { margin-top: .4rem; }
 @media (max-width: 560px) {
   .flabel { min-width: 0; width: 100%; }
   .tchip, .pchip { padding: .4rem .7rem; font-size: .9rem; }
+  .dchip { padding: .3rem .6rem; font-size: .85rem; }
 }
 
 /* Language menu (header) */
@@ -193,7 +203,7 @@ html.tv .hint, html.tv .pill-line { font-size: .95rem; }
 html.tv :focus-visible, html.tv :focus { outline: .22rem solid var(--focus); outline-offset: .2rem; box-shadow: 0 0 0 .5rem var(--halo); }
 html.tv input:focus, html.tv select:focus { outline-offset: 0; }
 html.tv button, html.tv .btn { padding: .65rem 1.25rem; }
-html.tv button:not(.card):not(.star):focus, html.tv .btn:focus, html.tv nav a:focus, html.tv .chip:focus, html.tv .tchip:focus, html.tv .pchip:focus { background: var(--fg); color: var(--bg); filter: none; }
+html.tv button:not(.card):not(.star):focus, html.tv .btn:focus, html.tv nav a:focus, html.tv .chip:focus, html.tv .tchip:focus, html.tv .pchip:focus, html.tv .dchip:focus, html.tv .dpanel > summary:focus { background: var(--fg); color: var(--bg); filter: none; }
 html.tv button.primary:focus { background: var(--fg); color: var(--bg); }
 html.tv .chip { padding: .45rem 1rem; font-size: .95rem; }
 html.tv .tchip, html.tv .pchip { padding: .5rem 1.1rem; font-size: 1rem; }
