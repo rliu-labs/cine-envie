@@ -310,7 +310,7 @@ const CUT_ALWAYS = /\s+(mais|but|that|which|que|pero|aber|ma|mas|walakin|wlakin)
 const CUT_IF_MOOD = /\s+(et|avec|and|with|w|m3a|y|con|und|mit|e|com)\s/gi;
 function describesSomething(text) {
   const r = parseMood(text);
-  return r.moods.length > 0 || r.type !== 'all' || r.recent || r.short || r.classic;
+  return r.moods.length > 0 || r.type !== 'all' || r.recent || r.short || r.classic || !!r.release || !!r.era;
 }
 function cleanTitle(s) {
   let title = s.trim();
@@ -331,7 +331,7 @@ export function parseMood(input) {
   const text = norm(raw);
   const res = {
     raw, moods: [], movieGenres: new Set(), tvGenres: new Set(), exclude: new Set(),
-    similarTo: null, type: 'all', recent: false, short: false, classic: false,
+    similarTo: null, type: 'all', recent: false, short: false, classic: false, release: null, era: null,
   };
 
   const sim = raw.match(SIMILAR_RE);
@@ -368,10 +368,34 @@ export function parseMood(input) {
   if (tokens.some((w) => DARIJA_FLAGS.recent.test(w)) || / (ad|yalah) (khrej|khrjat|kherj) /.test(folded)) res.recent = true;
   if (tokens.some((w) => DARIJA_FLAGS.short.test(w)) || / mach(i)? t[ae]?wil/.test(folded)) res.short = true;
   if (tokens.some((w) => DARIJA_FLAGS.classic.test(w)) || / dyal (zman|zaman) /.test(folded)) res.classic = true;
-  if (/\b(classique|culte|vieux|ancien|annees \d0|classic|classics|cult|old|oldies?|\d0s|clasico|clasica|clasicos|clasicas|de culto|antigua|antiguo|de los \d0|anos \d0|klassiker|kult|kultfilm|\d0er|classico|classici|vecchio|vecchi|anni \d0|classica|antigo|antigos)\b/.test(moodText)) res.classic = true;
+  if (/\b(classique|culte|vieux|ancien|classic|classics|cult|old|oldies?|clasico|clasica|clasicos|clasicas|de culto|antigua|antiguo|klassiker|kult|kultfilm|classico|classici|vecchio|vecchi|classica|antigo|antigos)\b/.test(moodText)) res.classic = true;
+
+  // A decade ("années 80", "90s", "80er", "anni 2000"): release period, see filters.js.
+  const dec = moodText.match(/\b(?:annees|anni|anos|los|years|jahre) (19[2-9]0|20[0-2]0|[2-9]0)\b|\b(19[2-9]0|20[0-2]0|[2-9]0)(?:s|er|ern)\b/);
+  if (dec) {
+    const n = Number(dec[1] || dec[2]);
+    const y = n < 100 ? 1900 + n : n;
+    res.release = y < 1970 ? 'old' : String(y);
+  }
+  // The era the story takes place in.
+  const era = ERA_WORDS.find(([, re]) => re.test(moodText));
+  if (era) res.era = era[0];
 
   return res;
 }
+
+// Words naming the era the story takes place in (accents removed), in every language. First match wins.
+const ERA_WORDS = [
+  ['ww2', /\b(seconde guerre mondiale|deuxieme guerre mondiale|2nde guerre mondiale|39-45|world war (ii|2|two)|wwii|ww2|second world war|segunda guerra mundial|zweite[nr]? weltkrieg|seconda guerra mondiale|nazis?|occupation allemande)\b/],
+  ['c1900', /\b(premiere guerre mondiale|grande guerre|14-18|annees folles|belle epoque|world war (i|1|one)|wwi|ww1|first world war|great war|roaring twenties|prohibition|primera guerra mundial|erste[nr]? weltkrieg|prima guerra mondiale|primeira guerra mundial)\b/],
+  ['c1950', /\b(guerre froide|cold war|guerre du vietnam|vietnam war|guerra fria|kalte[nr]? krieg|guerra fredda|vietnamkrieg)\b/],
+  ['prehistory', /\b(prehistoire|prehistorique|prehistory|prehistoric|age de pierre|stone age|cavernicoles?|cavemen|caveman|prehistoria|urzeit|steinzeit|preistoria|preistorico|pre-historia)\b/],
+  ['antiquity', /\b(antiquite|rome antique|grece antique|egypte antique|empire romain|gladiateurs?|gladiators?|peplum|pharaons?|pharaohs?|ancient (rome|greece|egypt)|roman empire|antiguedad|antigua (roma|grecia)|imperio romano|antike|antiken|romerreich|antichita|antica roma|impero romano|antiguidade|roma antiga|imperio romano)\b/],
+  ['middleAges', /\b(moyen[- ]age|medieva(l|le|ux)|chevaliers?|vikings?|middle ages|knights?|edad media|caballeros|mittelalter|mittelalterliche[nr]?|ritter|medioevo|medievali|cavalieri|idade media|cavaleiros)\b/],
+  ['earlyModern', /\b(renaissance|xvii?e siecle|xviiie siecle|1[678]e siecle|revolution francaise|mousquetaires|1[678]th century|french revolution|musketeers|renacimiento|siglo xvi{1,2}|siglo xviii|revolucion francesa|mosqueteros|franzosische revolution|musketiere|rinascimento|rivoluzione francese|moschettieri|renascimento|revolucao francesa|mosqueteiros)\b/],
+  ['c19', /\b(xixe siecle|19e siecle|victorien(ne)?|far[- ]west|19th century|victorian|wild west|siglo xix|lejano oeste|viktorianisch(e[nr]?)?|wilde[nr]? westen|19\. jahrhundert|ottocento|vittorian[oa]|selvaggio west|seculo xix|velho oeste)\b/],
+  ['future', /\b(futur|futuriste|future|futuristic|dystopi(e|que|a|an|sch)|post[- ]apocalyptique|post[- ]apocalyptic|futuro|futurista|distopi(a|co|ca)|zukunft|endzeit|postapokalyptisch)\b/],
+];
 
 // Taste profile: from the ratings (1 to 5) given to seen titles,
 // computes a per-genre affinity between -1 (hates) and +1 (loves).

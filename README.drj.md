@@ -50,6 +50,7 @@ Hiya application web katinstalla (PWA), bla serveur, bla compte, bla dépendance
 | 📍 **Bladek** | Khtar l blad li sakn fiha mn ta9riban 140 blad (Oroppa, Amérique, Afri9ya, Charq l Awsat, Asia, Océanie), direct mn l fiche : les plateformes li kaybano homa li kaynin 3endek. |
 | 🔥 **Trend** | Aflam w msalsalat li machi l7al had simana, m3a badge **Jdid** 3la dakchi li ban mn a5er merra jiti. |
 | 🎭 **Anwa3** | T9elleb b genre, b chno machi l7al wla b a7san n9at. |
+| 📅 **Tarikh w zman** | Rtteb b jdad, 9dam wla a7san n9at, w khtar w9t l khrouj (jdad, decennie, 9bel 1970) w zman fin kaydour l 9issa (9bel tarikh, l3osour lwosta, l7arb l3alamiya 2, lmosta9bal…), f l bi7t w f l anwa3. Tgoul « un thriller des années 90 » wla « au Moyen Âge » f jomla 7ta hiya khddama. |
 | 🎬 **Fiche** | Résumé, réalisateur, les acteurs b tsawerhom, bande‑annonce f la fiche w les offres l9anouniya f l blad li khtarti (abonnement, batel, kra, chra). Wrek 3la acteur bach tchouf aflamou w msalsalatou lokhrin. |
 | ⭐ **Dou9ek** | 3ti n9ta mn 1 l 5 njoum l dakchi li cheftih : l'appli kat3ref chno kat7ebb w chno la, katrteb l bi7t 3la 7sab dou9ek w kat9tare7 3lik « Mkhtarin lik ». |
 | 📋 **Les listes dyali** | « Nchoufo » w « Chefthom », m7foudin f navigateur, m3a export / import JSON bach tbeddel l appareil. |
@@ -115,6 +116,7 @@ Mn ba3d, kol résultat kayakhod n9ta : +3 3la kol genre bghitih, −6 3la kol ge
 ├── js/
 │   ├── app.js             Les pages, navigation, fiche
 │   ├── mood.js            Kayfhem chno bghiti w kay3ti n9ta (JS pur, m3a tests)
+│   ├── filters.js         Filtres dyal tarikh w zman (JS pur, m3a tests)
 │   ├── i18n.js            Textes b 7 loughat, ta9riban 140 blad, kay3ref lougha w l blad
 │   ├── tmdb.js            Client API TMDB (lougha w l blad kaytbeddlo, cache f mémoire)
 │   ├── store.js           Stockage local : lougha, blad, clé, listes, n9at, a5er ziyara

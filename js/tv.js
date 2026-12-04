@@ -27,6 +27,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([type=hidden]):not
 
 function visible(el) {
   if (el.closest('[hidden]')) return false;
+  // The content of a closed <details> keeps a size in Chrome but cannot take the focus: only its summary counts.
+  const closed = el.closest('details:not([open])');
+  if (closed && !(el.tagName === 'SUMMARY' && el.parentElement === closed)) return false;
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return false;
   const s = getComputedStyle(el);

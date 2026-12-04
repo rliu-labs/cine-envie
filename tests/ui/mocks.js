@@ -36,6 +36,9 @@ export const SHOWS = [
   show(208, 'Zone Blanche', '2021-04-18', [9648, 10765], 7.7, 'Une ville sans réseau où les gens disparaissent.'),
 ];
 
+// TMDB keywords of a few titles (era filter): 19th century, future, World War II.
+export const KEYWORDS = { 110: [207928], 104: [2964], 111: [2964], 118: [2964], 114: [1956], 203: [2964] };
+
 const ALL = [...MOVIES, ...SHOWS];
 const byKey = new Map(ALL.map((it) => [`${it.media_type}:${it.id}`, it]));
 const titleOf = (it) => it.title || it.name;
@@ -119,7 +122,21 @@ export function tmdbAnswer(path, q, state = {}) {
     const pool = m[1] === 'movie' ? MOVIES : SHOWS;
     const want = (q.get('with_genres') || '').split('|').filter(Boolean).map(Number);
     const hits = want.length ? pool.filter((it) => it.genre_ids.some((g) => want.includes(g))) : pool;
-    return page(hits.length ? hits : pool, p);
+    let list = hits.length ? hits : pool;
+    // "Date and era" filters: release dates, era keywords and date sorts, like TMDB.
+    const dateKey = m[1] === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const dateOf = (it) => it.release_date || it.first_air_date;
+    const from = q.get(`${dateKey}.gte`);
+    const to = q.get(`${dateKey}.lte`);
+    const kw = (q.get('with_keywords') || '').split('|').filter(Boolean).map(Number);
+    if (from || to || kw.length) {
+      list = pool.filter((it) => (!want.length || it.genre_ids.some((g) => want.includes(g)) || kw.length)
+        && (!from || dateOf(it) >= from) && (!to || dateOf(it) <= to)
+        && (!kw.length || (KEYWORDS[it.id] || []).some((k) => kw.includes(k))));
+    }
+    const sort = q.get('sort_by') || '';
+    if (sort.startsWith(dateKey)) list = [...list].sort((a, b) => (sort.endsWith('.asc') ? 1 : -1) * dateOf(a).localeCompare(dateOf(b)));
+    return page(list, p);
   }
   if (path === '/search/multi') {
     const words = (q.get('query') || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);
@@ -195,10 +212,12 @@ export function createRelay() {
 // Installs every network mock on a browser context. Returns a log of TMDB calls (pathnames).
 export async function installMocks(context, { relay = createRelay(), state = {} } = {}) {
   const calls = [];
+  calls.urls = []; // full URLs, to check the query parameters
   await context.route('https://api.themoviedb.org/**', (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^\/3/, '');
     calls.push(path);
+    calls.urls.push(url);
     if (state.rejectKey) return route.fulfill({ status: 401, headers: CORS, contentType: 'application/json', body: '{"status_message":"Invalid API key"}' });
     const body = tmdbAnswer(path, url.searchParams, state);
     if (!body) return route.fulfill({ status: 404, headers: CORS, body: '{}' });

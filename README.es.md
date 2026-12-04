@@ -50,6 +50,7 @@ Es una aplicación web instalable (PWA), sin servidor, sin cuenta y sin dependen
 | 📍 **Tu país** | Elige tu país de residencia entre unos 140 países (Europa, América, África, Oriente Medio, Asia, Oceanía), desde la propia ficha: las plataformas que se muestran son las disponibles donde vives. |
 | 🔥 **Tendencias** | Películas y series en tendencia esta semana, con una etiqueta **Nuevo** en lo que ha aparecido desde tu última visita. |
 | 🎭 **Géneros** | Explora por género, popularidad o nota. |
+| 📅 **Fecha y época** | Ordena por más recientes, más antiguas o mejor valoradas, filtra por periodo de estreno (recientes, una década, antes de 1970) y por la época en la que transcurre la historia (Prehistoria, Edad Media, Segunda Guerra Mundial, futuro…), en la búsqueda y en los géneros. Decir «un thriller de los 90» o «en la Edad Media» también funciona. |
 | 🎬 **Ficha** | Sinopsis, dirección, reparto con fotos, tráiler dentro de la ficha y ofertas legales del país elegido (suscripción, gratis, alquiler, compra). Toca un actor para ver sus otras películas y series. |
 | ⭐ **Perfil de gustos** | Puntúa de 1 a 5 estrellas lo que has visto: la app deduce los géneros que te gustan o evitas, ajusta el orden de cada búsqueda y propone una selección «Recomendado para ti». |
 | 📋 **Mis listas** | «Por ver» y «Vistas», guardadas en el navegador, con exportación / importación JSON para cambiar de dispositivo. |
@@ -118,6 +119,7 @@ El **perfil de gustos** se suma a esta puntuación: cada nota da a sus géneros 
 ├── js/
 │   ├── app.js             Vistas, navegación por hash, ficha detallada
 │   ├── mood.js            Análisis del antojo y puntuación (JS puro, con tests)
+│   ├── filters.js         Filtros de fecha y época (JS puro, con tests)
 │   ├── i18n.js            Textos en los 7 idiomas, unos 140 países, detección de idioma y país
 │   ├── tmdb.js            Cliente de la API de TMDB (idioma y país configurables, caché en memoria)
 │   ├── store.js           Almacenamiento local: idioma, país, clave, listas, notas, última visita

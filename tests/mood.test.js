@@ -240,3 +240,34 @@ test('reference title containing a conjunction', () => {
   assert.equal(parseMood('come Dark e divertente').similarTo, 'Dark');
   assert.equal(parseMood('comme Dark que j\'ai adoré').similarTo, 'Dark');
 });
+
+test('decade of release and era of the story, in every language', () => {
+  const r = (q) => parseMood(q);
+  assert.equal(r('un film des années 80').release, '1980');
+  assert.equal(r('un film des années 80').classic, false, 'a decade alone is not "classic"');
+  assert.equal(r('des années 2000').release, '2000');
+  assert.equal(r('a 90s thriller').release, '1990');
+  assert.equal(r('ein Krimi aus den 80ern').release, '1980');
+  assert.equal(r('una comedia de los 90').release, '1990');
+  assert.equal(r('un giallo degli anni 70').release, '1970');
+  assert.equal(r('um clássico dos anos 60').release, 'old');
+  assert.equal(r('une comédie drôle').release, null);
+
+  assert.equal(r('un film qui se passe au Moyen Âge').era, 'middleAges');
+  assert.equal(r('a movie with knights').era, 'middleAges');
+  assert.equal(r('une série dans le futur').era, 'future');
+  assert.equal(r('film sur la Seconde Guerre mondiale').era, 'ww2');
+  assert.equal(r('a World War I drama').era, 'c1900');
+  assert.equal(r('un péplum dans la Rome antique').era, 'antiquity');
+  assert.equal(r('una película en la prehistoria').era, 'prehistory');
+  assert.equal(r('ein Film im viktorianischen London').era, 'c19');
+  assert.equal(r('ein Film aus dem Mittelalter').era, 'middleAges');
+  assert.equal(r('un film sul Rinascimento').era, 'earlyModern');
+  assert.equal(r('um filme no velho oeste').era, 'c19');
+  assert.equal(r('un thriller pendant la guerre froide').era, 'c1950');
+  assert.equal(r('une comédie drôle').era, null);
+});
+
+test('a reference title is cut before an era', () => {
+  assert.equal(parseMood('comme Dark et dans le futur').similarTo, 'Dark');
+});

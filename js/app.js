@@ -1,11 +1,12 @@
-import { parseMood, scoreItem, genreMaps, buildProfile } from './mood.js?v=23';
-import * as api from './tmdb.js?v=23';
-import * as store from './store.js?v=23';
-import { resolveTv, setTv, isTv } from './tv.js?v=23';
-import { qrSvg } from './qr.js?v=23';
-import * as pair from './pair.js?v=23';
-import * as alerts from './alerts.js?v=23';
-import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions } from './i18n.js?v=23';
+import { parseMood, scoreItem, genreMaps, buildProfile } from './mood.js?v=24';
+import * as api from './tmdb.js?v=24';
+import * as store from './store.js?v=24';
+import { resolveTv, setTv, isTv } from './tv.js?v=24';
+import { qrSvg } from './qr.js?v=24';
+import * as pair from './pair.js?v=24';
+import * as alerts from './alerts.js?v=24';
+import { ERA_KEYS, RELEASES, SORTS, cleanFilters, activeCount, discoverParams, inRelease, sortItems } from './filters.js?v=24';
+import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions } from './i18n.js?v=24';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -337,12 +338,49 @@ function filterBar() {
           <a class="more" href="#settings">${t('addPlatform')}</a>
         </div>
       </div>
+      ${datePanel()}
     </div>`;
+}
+
+// ---------- "Date and era" panel: sort, release period, era the story takes place in ----------
+let datePanelOpen = false;
+const getFilters = () => cleanFilters(store.getFilters());
+const releaseLabel = (k) => (k === 'recent' ? t('recentR') : k === 'old' ? t('before1970') : t('decade')(Number(k)));
+const sortLabel = (k) => ({ auto: t('sortAuto'), newest: t('newest'), oldest: t('oldest'), rating: t('topRated') })[k];
+function datePanel(autoLabel = t('sortAuto')) {
+  const f = getFilters();
+  const n = activeCount(f);
+  const row = (key, label, opts) => `
+      <div class="frow"><span class="flabel">${label}</span>
+        <div class="fchips" role="group" aria-label="${esc(label)}">${opts.map(([v, l]) => `<button type="button" class="dchip ${f[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}" aria-pressed="${f[key] === v}">${esc(l)}</button>`).join('')}</div>
+      </div>`;
+  return `
+    <details class="dpanel" id="datePanel" ${datePanelOpen ? 'open' : ''}>
+      <summary>📅 ${t('dateEra')}${n ? ` <span class="dcount">${n}</span>` : ''}</summary>
+      ${row('sort', t('sortBy'), SORTS.map((k) => [k, k === 'auto' ? autoLabel : sortLabel(k)]))}
+      ${row('release', t('released'), [['any', t('allShort')], ...RELEASES.map((k) => [k, releaseLabel(k)])])}
+      ${row('era', t('setIn'), [['any', t('allShort')], ...ERA_KEYS.map((k) => [k, t('eras')[k]])])}
+      ${n ? `<button type="button" class="dreset link">${t('resetFilters')}</button>` : ''}
+    </details>`;
+}
+// Binds the panel inside `box`; `onChange` reruns the search, then `redraw` redraws the panel.
+function bindDatePanel(box, redraw, onChange) {
+  const panel = box.querySelector('#datePanel');
+  if (!panel) return;
+  panel.addEventListener('toggle', () => { datePanelOpen = panel.open; });
+  panel.querySelectorAll('.dchip').forEach((b) => b.addEventListener('click', () => {
+    store.setFilters({ ...getFilters(), [b.dataset.k]: b.dataset.v });
+    onChange(); redraw(); $(`.dchip[data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`)?.focus();
+  }));
+  panel.querySelector('.dreset')?.addEventListener('click', () => {
+    store.setFilters({}); onChange(); redraw(); $('#datePanel summary')?.focus();
+  });
 }
 
 function bindFilterBar(onChange) {
   const box = $('#filterBox');
   box.innerHTML = filterBar();
+  bindDatePanel(box, () => bindFilterBar(onChange), onChange);
   box.querySelectorAll('.tchip').forEach((b) => b.addEventListener('click', () => {
     store.setMediaType(b.dataset.v); bindFilterBar(onChange); onChange();
   }));
@@ -504,6 +542,14 @@ async function runMood(q) {
   // When the sentence names neither movie nor series, follow the Movies / Series / Both choice.
   if (mood.type === 'all') mood.type = store.getMediaType();
   const moods = mood.moods.map(moodLabel);
+  // Buttons win over the sentence; otherwise "années 80" or "au Moyen Âge" in the sentence count.
+  const chosen = getFilters();
+  const f = {
+    ...chosen,
+    release: chosen.release !== 'any' ? chosen.release : (mood.release || 'any'),
+    era: chosen.era !== 'any' ? chosen.era : (mood.era || 'any'),
+  };
+  const dated = f.release !== 'any' || f.era !== 'any';
   out.innerHTML = skeleton(t('searching'));
   try {
     const pool = new Map();
@@ -521,7 +567,8 @@ async function runMood(q) {
       ref = found[0];
       if (ref) {
         const recs = await api.recommendations(ref.media_type, ref.id);
-        if (!api.getProviders().length) add(recs.map((r) => ({ ...r, _fromSimilar: true })), t('closeTo')(titleOf(ref)));
+        // An era cannot be checked on recommendations (TMDB gives no keywords there): then search like with services.
+        if (!api.getProviders().length && f.era === 'any') add(recs.map((r) => ({ ...r, _fromSimilar: true })), t('closeTo')(titleOf(ref)));
         else {
           // With a services filter: search the same genres as the reference title on your
           // services, and favour what is also among its recommendations.
@@ -537,17 +584,19 @@ async function runMood(q) {
     const recentFrom = `${today.getFullYear() - 3}-01-01`;
     const paramsFor = (type) => {
       const genres = [...(type === 'tv' ? mood.tvGenres : mood.movieGenres)];
-      if (!genres.length && !mood.recent && ref) return null;
+      if (!genres.length && !mood.recent && !dated && ref) return null;
       const dateKey = type === 'tv' ? 'first_air_date' : 'primary_release_date';
-      return {
+      // A chosen release period replaces the "recent" / "classic" dates of the sentence.
+      const ownDates = f.release === 'any';
+      return discoverParams(type, f, {
         with_genres: genres.join('|'),
         without_genres: [...mood.exclude].join(','),
         sort_by: mood.classic ? 'vote_average.desc' : 'popularity.desc',
         'vote_count.gte': mood.classic ? 1500 : 200,
-        [`${dateKey}.gte`]: mood.recent ? recentFrom : undefined,
-        [`${dateKey}.lte`]: mood.classic ? '2005-12-31' : undefined,
+        [`${dateKey}.gte`]: ownDates && mood.recent ? recentFrom : undefined,
+        [`${dateKey}.lte`]: ownDates && mood.classic ? '2005-12-31' : undefined,
         'with_runtime.lte': mood.short && type === 'movie' ? 105 : undefined,
-      };
+      });
     };
     const why = moods.length ? t('fits')(moods.join(', ')) : t('popular');
     // Pages p1 and p2 of the TMDB search for each type (movies / series).
@@ -569,7 +618,8 @@ async function runMood(q) {
       if (recKeys) items.forEach((it) => { if (recKeys.has(store.itemKey(it))) { it._fromSimilar = true; it._why = refWhy; } });
       if (mood.type !== 'all') items = items.filter((it) => it.media_type === mood.type);
       if (ref) items = items.filter((it) => !(it.id === ref.id && it.media_type === ref.media_type));
-      return items.sort((a, b) => scoreItem(b, mood, profile) - scoreItem(a, mood, profile));
+      items = items.filter((it) => inRelease(it, f.release));
+      return sortItems(items.sort((a, b) => scoreItem(b, mood, profile) - scoreItem(a, mood, profile)), f.sort);
     };
     const take = (items) => { const sel = items.slice(0, 30); sel.forEach((it) => used.add(store.itemKey(it))); return sel; };
     const first = take(ranked());
@@ -580,7 +630,10 @@ async function runMood(q) {
       mood.type !== 'all' ? t('only')(mood.type) : '',
       profile.count >= 3 ? `<i>${t('tasteBoost')}</i>` : '',
       api.getProviders().length ? `${t('onWhere').toLowerCase()} <b>${esc(api.getProviders().map((id) => provName(id) || id).join(', '))}</b>` : '',
-      mood.recent ? `<b>${t('recent')}</b>` : '', mood.classic ? `<b>${t('classic')}</b>` : '', mood.short ? `<b>${t('short')}</b>` : '',
+      mood.recent && f.release === 'any' ? `<b>${t('recent')}</b>` : '', mood.classic ? `<b>${t('classic')}</b>` : '', mood.short ? `<b>${t('short')}</b>` : '',
+      f.release !== 'any' ? t('releasedIn')(esc(releaseLabel(f.release))) : '',
+      f.era !== 'any' ? t('setInSum')(esc(t('eras')[f.era])) : '',
+      f.sort !== 'auto' ? `${esc(t('sortBy').toLowerCase())} <b>${esc(sortLabel(f.sort).toLowerCase())}</b>` : '',
     ].filter(Boolean).join(' · ');
     // "Show more": first the rest of what was already found, then the next TMDB pages.
     const next = async (k) => {
@@ -613,7 +666,7 @@ async function viewTrending() {
 }
 
 // ---------- "Genres" view ----------
-const genreState = { type: 'movie', genre: 35, sort: 'popularity.desc' };
+const genreState = { type: 'movie', genre: 35 };
 async function viewGenres() {
   const map = genreMaps(getLang())[genreState.type];
   if (!map[genreState.genre]) genreState.genre = Number(Object.keys(map)[0]);
@@ -621,18 +674,20 @@ async function viewGenres() {
     <section class="toolbar">
       <h2>${t('byTheme')}</h2>
       <div class="seg" id="gType">${[['movie', t('movies')], ['tv', t('series')]].map(([v, l]) => `<button data-v="${v}" class="${v === genreState.type ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="seg" id="gSort">${[['popularity.desc', t('popularS')], ['vote_average.desc', t('topRated')]].map(([v, l]) => `<button data-v="${v}" class="${v === genreState.sort ? 'on' : ''}">${l}</button>`).join('')}</div>
     </section>
+    <div class="filters" id="genreFilters">${datePanel(t('popularS'))}</div>
     <div class="chips">${Object.entries(map).map(([id, n]) => `<button class="chip ${Number(id) === genreState.genre ? 'on' : ''}" data-g="${id}">${n}</button>`).join('')}</div>
     <div id="pill">${platformPill()}</div>
     <div id="genreOut">${skeleton()}</div>`;
   view.querySelectorAll('#gType button').forEach((b) => b.addEventListener('click', () => { genreState.type = b.dataset.v; viewGenres(); }));
-  view.querySelectorAll('#gSort button').forEach((b) => b.addEventListener('click', () => { genreState.sort = b.dataset.v; viewGenres(); }));
-  view.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { genreState.genre = Number(c.dataset.g); viewGenres(); }));
+  const gf = $('#genreFilters');
+  // viewGenres redraws the whole page, the panel included.
+  bindDatePanel(gf, () => {}, viewGenres);
+  view.querySelectorAll('.chips .chip').forEach((c) => c.addEventListener('click', () => { genreState.genre = Number(c.dataset.g); viewGenres(); }));
   refreshPill();
   try {
-    const params = { with_genres: genreState.genre, sort_by: genreState.sort, 'vote_count.gte': genreState.sort.startsWith('vote') ? 1000 : 150 };
     const type = genreState.type;
+    const params = discoverParams(type, getFilters(), { with_genres: genreState.genre, sort_by: 'popularity.desc', 'vote_count.gte': 150 });
     const [a, b] = await Promise.all([api.discover(type, params), api.discover(type, { ...params, page: 2 })]);
     const next = (k) => Promise.all([api.discover(type, { ...params, page: 2 * k + 1 }), api.discover(type, { ...params, page: 2 * k + 2 })]).then((r) => r.flat());
     pagedGrid($('#genreOut'), [...a, ...b], next);
