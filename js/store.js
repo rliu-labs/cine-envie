@@ -1,11 +1,15 @@
 // Local (browser) storage: language, country, TMDB key, "to watch" / "seen" lists, trending watch, alerts.
-const K = { active: 'cine.activeProviders', providers: 'cine.providers', mediaType: 'cine.mediaType', lang: 'cine.lang', region: 'cine.region', key: 'cine.tmdbKey', list: 'cine.list', trend: 'cine.trendSeen', display: 'cine.display', theme: 'cine.theme', snaps: 'cine.watchSnaps', alerts: 'cine.alerts', filters: 'cine.filters' };
+const K = { push: 'cine.push', active: 'cine.activeProviders', providers: 'cine.providers', mediaType: 'cine.mediaType', lang: 'cine.lang', region: 'cine.region', key: 'cine.tmdbKey', list: 'cine.list', trend: 'cine.trendSeen', display: 'cine.display', theme: 'cine.theme', snaps: 'cine.watchSnaps', alerts: 'cine.alerts', filters: 'cine.filters', hidden: 'cine.hidden' };
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 export const getKey = () => localStorage.getItem(K.key) || '';
 export const setKey = (v) => localStorage.setItem(K.key, v.trim());
+
+// ntfy channel for phone notifications ('' = off).
+export const getPush = () => localStorage.getItem(K.push) || '';
+export const setPush = (v) => (v ? localStorage.setItem(K.push, v) : localStorage.removeItem(K.push));
 
 export const getLang = () => localStorage.getItem(K.lang) || '';
 export const setLang = (v) => localStorage.setItem(K.lang, v);
@@ -54,6 +58,17 @@ export const setFilters = (v) => write(K.filters, v);
 
 export const itemKey = (it) => `${it.media_type}:${it.id}`;
 
+// "Not for me" titles: hidden from suggestions ({ 'movie:603': { title, at } }).
+export const getHidden = () => read(K.hidden, {});
+export const isHidden = (it, hidden = getHidden()) => !!hidden[itemKey(it)];
+export function setHidden(it, on) {
+  const all = getHidden();
+  if (on) all[itemKey(it)] = { title: String(it.title || it.name || '').slice(0, 300), at: Date.now() };
+  else delete all[itemKey(it)];
+  write(K.hidden, all);
+}
+export const clearHidden = () => write(K.hidden, {});
+
 export function getList() { return read(K.list, {}); }
 export function getEntry(it) { return getList()[itemKey(it)] || null; }
 
@@ -68,19 +83,55 @@ export function setRating(it, rating) {
   write(K.list, list);
 }
 
+// Adds fields to a saved title (runtime found later, series progress...).
+export function patchEntry(key, fields) {
+  const list = getList();
+  if (!list[key]) return;
+  list[key] = { ...list[key], ...fields };
+  write(K.list, list);
+}
+
+// Titles imported from Letterboxd, IMDb or Trakt (already matched to TMDB): "seen" wins over "to watch",
+// an existing rating is kept. Returns the number of titles added or changed.
+export function importEntries(items) {
+  const list = getList();
+  let n = 0;
+  for (const it of items) {
+    const k = itemKey(it);
+    const prev = list[k];
+    const status = prev?.status === 'seen' || it.status === 'seen' ? 'seen' : 'towatch';
+    const c = cleanEntry(k, {
+      ...prev, ...it,
+      title: it.title || it.name || prev?.title, date: it.release_date || it.first_air_date || it.date || prev?.date,
+      status, rating: prev?.rating || it.rating,
+      seenAt: status === 'seen' ? (prev?.seenAt || it.seenAt || Date.now()) : undefined,
+      updatedAt: prev?.updatedAt || it.seenAt || Date.now(),
+    });
+    if (!c) continue;
+    if (JSON.stringify(c) !== JSON.stringify(prev ? cleanEntry(k, prev) : null)) n++;
+    list[k] = c;
+  }
+  write(K.list, list);
+  return n;
+}
+
 export function setStatus(it, status) {
   const list = getList();
   const k = itemKey(it);
   if (!status) delete list[k];
   else {
+    const prev = list[k] || {};
     list[k] = {
-      ...(list[k] || {}),
-      ...(status !== 'seen' ? { rating: undefined } : {}),
+      ...prev,
+      ...(status !== 'seen' ? { rating: undefined, seenAt: undefined } : {}),
       id: it.id, media_type: it.media_type,
       title: it.title || it.name, poster_path: it.poster_path,
       date: it.release_date || it.first_air_date || '',
       vote_average: it.vote_average, genre_ids: it.genre_ids || (it.genres || []).map((g) => g.id),
+      ...(Number(it.runtime) > 0 ? { runtime: Number(it.runtime) } : {}),
       status, updatedAt: Date.now(),
+      // When it was seen, for "My year" (kept if it was already seen).
+      ...(status === 'seen' ? { seenAt: prev.status === 'seen' && prev.seenAt ? prev.seenAt : Date.now() } : {}),
     };
   }
   write(K.list, list);
@@ -93,13 +144,13 @@ export function setSnap(key, snap) {
   all[key] = { ...snap, at: Date.now() };
   // Forget titles that left the "to watch" list.
   const list = getList();
-  for (const k of Object.keys(all)) if (list[k]?.status !== 'towatch') delete all[k];
+  for (const k of Object.keys(all)) if (list[k]?.status !== 'towatch' && !list[k]?.follow) delete all[k];
   write(K.snaps, all);
 }
 // Alerts that still apply (the title is still in "to watch").
 export function getAlerts() {
   const list = getList();
-  return read(K.alerts, []).filter((a) => list[a.key]?.status === 'towatch');
+  return read(K.alerts, []).filter((a) => list[a.key]?.status === 'towatch' || list[a.key]?.follow);
 }
 export function addAlerts(items) {
   if (!items.length) return;
@@ -136,6 +187,12 @@ export function cleanEntry(k, e) {
     genre_ids: Array.isArray(e.genre_ids) ? e.genre_ids.map(Number).filter((g) => Number.isInteger(g) && g > 0).slice(0, 20) : [],
     status: e.status, updatedAt: num(e.updatedAt),
     ...(e.status === 'seen' && rating >= 1 && rating <= 5 ? { rating } : {}),
+    ...(e.status === 'seen' && num(e.seenAt) > 0 ? { seenAt: num(e.seenAt) } : {}),
+    ...(num(e.runtime) > 0 && num(e.runtime) < 2000 ? { runtime: Math.round(num(e.runtime)) } : {}),
+    // Series progress: last episode seen ({ s, e }) and "followed" flag.
+    ...(type === 'tv' && e.progress && Number.isInteger(e.progress.s) && Number.isInteger(e.progress.e) && e.progress.s >= 0 && e.progress.e >= 0
+      ? { progress: { s: Math.min(e.progress.s, 999), e: Math.min(e.progress.e, 9999) } } : {}),
+    ...(type === 'tv' && e.follow === true ? { follow: true } : {}),
   };
 }
 const cleanIds = (ids) => (Array.isArray(ids) ? [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 200) : []);

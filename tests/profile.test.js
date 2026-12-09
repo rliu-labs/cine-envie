@@ -70,3 +70,35 @@ test('"All" = all my services, the selection narrows it down', () => {
   store.setProviders('IT', []);
   assert.deepEqual(store.effectiveProviders('IT'), [], 'no service ticked = the whole catalogue');
 });
+
+test('"Not for me" titles are remembered and can be shown again', () => {
+  const it = { media_type: 'movie', id: 42, title: 'Test' };
+  assert.equal(store.isHidden(it), false);
+  store.setHidden(it, true);
+  assert.equal(store.isHidden(it), true);
+  assert.equal(store.getHidden()['movie:42'].title, 'Test');
+  store.setHidden(it, false);
+  assert.equal(store.isHidden(it), false);
+  store.setHidden(it, true);
+  store.clearHidden();
+  assert.deepEqual(store.getHidden(), {});
+});
+
+test('imported titles: "seen" wins, ratings and seen dates are kept', async () => {
+  const { importEntries, getList, setStatus, setRating } = store;
+  setStatus({ media_type: 'movie', id: 900, title: 'Mine' }, 'towatch');
+  setRating({ media_type: 'movie', id: 901, title: 'Rated' }, 5);
+  const n = importEntries([
+    { media_type: 'movie', id: 900, title: 'Mine', status: 'seen', rating: 3, seenAt: Date.parse('2026-02-01') },
+    { media_type: 'movie', id: 901, title: 'Rated', status: 'towatch' },
+    { media_type: 'tv', id: 902, name: 'Show', status: 'towatch', first_air_date: '2020-01-01' },
+  ]);
+  assert.equal(n, 2);
+  const list = getList();
+  assert.equal(list['movie:900'].status, 'seen');
+  assert.equal(list['movie:900'].rating, 3);
+  assert.equal(list['movie:900'].seenAt, Date.parse('2026-02-01'));
+  assert.equal(list['movie:901'].status, 'seen');
+  assert.equal(list['movie:901'].rating, 5);
+  assert.equal(list['tv:902'].date, '2020-01-01');
+});

@@ -1,14 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ERAS, ERA_KEYS, cleanFilters, activeCount, releaseRange, discoverParams, inRelease, sortItems } from '../js/filters.js';
+import { ERAS, ERA_KEYS, cleanFilters, activeCount, needsDiscover, certParams, CERTS, releaseRange, discoverParams, inRelease, sortItems } from '../js/filters.js';
 
 const TODAY = new Date('2026-12-04T12:00:00Z');
 
 test('filters read from storage are validated', () => {
-  assert.deepEqual(cleanFilters(null), { release: 'any', era: 'any', sort: 'auto' });
-  assert.deepEqual(cleanFilters({ release: '1990', era: 'middleAges', sort: 'newest' }), { release: '1990', era: 'middleAges', sort: 'newest' });
-  assert.deepEqual(cleanFilters({ release: '1991', era: 'toString', sort: 'x' }), { release: 'any', era: 'any', sort: 'auto' });
+  const none = { release: 'any', era: 'any', sort: 'auto', runtime: 'any', age: 'any', price: 'any', seen: 'any' };
+  assert.deepEqual(cleanFilters(null), none);
+  assert.deepEqual(cleanFilters({ release: '1990', era: 'middleAges', sort: 'newest', runtime: '90', age: 'kids', price: 'free', seen: 'hide' }),
+    { release: '1990', era: 'middleAges', sort: 'newest', runtime: '90', age: 'kids', price: 'free', seen: 'hide' });
+  assert.deepEqual(cleanFilters({ release: '1991', era: 'toString', sort: 'x', runtime: '95', age: '18', price: 'cheap', seen: 1 }), none);
   assert.equal(activeCount(cleanFilters({ release: '2000', sort: 'oldest' })), 2);
+  assert.equal(activeCount(cleanFilters({ runtime: '120', age: '12', price: 'free', seen: 'hide' })), 4);
+  assert.equal(needsDiscover(cleanFilters({ release: '2000', seen: 'hide' })), false);
+  assert.ok(needsDiscover(cleanFilters({ runtime: 'long' })));
 });
 
 test('every era is a non-empty list of TMDB keyword ids, without duplicates', () => {
@@ -64,4 +69,26 @@ test('client-side release filter and sorts', () => {
   assert.deepEqual(sortItems([b, c, a], 'oldest'), [a, b, c]);
   assert.deepEqual(sortItems([a, b, c], 'rating'), [c, b, a]);
   assert.deepEqual(sortItems([a, b, c], 'auto'), [a, b, c]);
+});
+
+test('length, age and free filters', () => {
+  const base = { with_genres: '35', 'with_runtime.lte': 105 };
+  assert.equal(discoverParams('movie', cleanFilters({ runtime: '90' }), base, TODAY)['with_runtime.lte'], 90);
+  assert.equal(discoverParams('movie', cleanFilters({ runtime: '120' }), base, TODAY)['with_runtime.lte'], 105, 'a shorter limit from the sentence is kept');
+  const long = discoverParams('movie', cleanFilters({ runtime: 'long' }), base, TODAY);
+  assert.equal(long['with_runtime.gte'], 121);
+  assert.equal(long['with_runtime.lte'], undefined);
+  assert.equal(discoverParams('tv', cleanFilters({ runtime: '90' }), {}, TODAY)['with_runtime.lte'], undefined, 'series are not filtered by length');
+
+  const fr = discoverParams('movie', cleanFilters({ age: '12' }), {}, TODAY, 'FR');
+  assert.equal(fr.certification_country, 'FR');
+  assert.equal(fr['certification.lte'], '12');
+  assert.deepEqual(certParams('tv', 'kids', 'FR'), { certification_country: 'FR', 'certification.lte': 'TP' });
+  assert.deepEqual(certParams('movie', 'kids', 'MA'), { certification_country: 'US', 'certification.lte': 'PG' }, 'unknown country: US ratings');
+  assert.deepEqual(certParams('movie', 'any', 'FR'), {});
+  for (const table of Object.values(CERTS)) for (const c of Object.values(table)) assert.deepEqual(Object.keys(c).sort(), ['12', '16', 'kids']);
+
+  const free = discoverParams('movie', cleanFilters({ price: 'free' }), { with_watch_providers: '8|119' }, TODAY);
+  assert.equal(free.with_watch_monetization_types, 'free|ads');
+  assert.ok('with_watch_providers' in free && free.with_watch_providers === undefined, 'my services are not used');
 });

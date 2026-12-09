@@ -60,6 +60,15 @@ Es ist eine installierbare Web-App (PWA) ohne Server, ohne Konto und ohne Abhän
 | 📲 **Vom Handy auf den Fernseher mit einem Scan** | Scanne mit dem Handy den QR-Code auf dem Fernseher: Er erhält Schlüssel, Einstellungen und Listen. |
 | 🌗 **Helles oder dunkles Design** | Auto, hell oder dunkel. |
 | 🔔 **Merklisten-Hinweise** | Ein Banner meldet, wenn ein Titel deiner Merkliste bei einem deiner Dienste erscheint oder eine neue Staffel bekommt. |
+| 🎲 **Wähl für mich** | Keine Idee? Ein Knopf lost einen Titel aus deinen Ergebnissen, deiner Merkliste oder dem Beliebtesten auf deinen Diensten aus, mit „Andere Idee“ für eine neue Ziehung. |
+| 🎚️ **Mehr Filter** | Länge (≤ 1:30 h, ≤ 2 h, über 2 h), Altersfreigabe (für alle, bis 12, bis 16), **nur kostenlos** (Gratis-Dienste mit oder ohne Werbung) und schon Gesehenes ausblenden. **Nichts für mich** auf einer Titelseite nimmt ihn aus den Vorschlägen. |
+| 🔗 **Teilen** | Teile einen Titel oder deine Merkliste: Teilen-Menü am Handy, Link und QR-Code am Computer oder Fernseher. Eine geteilte Liste öffnet sich mit „Zur Merkliste hinzufügen“. |
+| 👥 **Filmabend zu mehreren** | Der Fernseher zeigt einen QR-Code, alle wischen dieselben Titel auf dem Handy (ohne Schlüssel oder Konto), und was allen gefällt, wird zum Match. Ende-zu-Ende-verschlüsselt über das ntfy.sh-Relay. |
+| 📺 **Serien-Fortschritt** | Verfolge eine Serie Folge für Folge: nächste Folge, nachzuholende Folgen, Kalender der kommenden Folgen und ein Hinweis bei jeder neuen. |
+| 📲 **Benachrichtigungen aufs Handy** | Hinweise (neuer Dienst, neue Staffel, neue Folge) kommen auf Wunsch auch mit der kostenlosen App ntfy aufs Handy, ohne Konto. |
+| 📥 **Import aus Letterboxd, IMDb, Trakt** | Übernimm gesehene Titel, Bewertungen und Watchlists aus deren Exportdateien (Letterboxd .zip, IMDb .csv, Trakt .json): dein Geschmacksprofil funktioniert ab dem ersten Tag. |
+| 📊 **Mein Jahr** | Dein Jahr in Filmen und Serien: gesehene Titel, Filmstunden, Durchschnittsnote, Lieblingsjahrzehnt, Titel pro Monat, Top-Genres und Favoriten. |
+| 🎟️ **Im Kino und demnächst** | Was gerade im Kino läuft und die nächsten Kinostarts in deinem Land, neben den Trends. |
 
 ## Läuft auf jedem Bildschirm
 
@@ -124,7 +133,13 @@ Das **Geschmacksprofil** fließt in diese Punkte ein: Jede Bewertung gibt ihren 
 │   ├── tv.js              TV-Modus: Steuerung mit der Fernbedienung
 │   ├── qr.js              QR-Code-Generator (ohne Abhängigkeit)
 │   ├── pair.js            Verschlüsselte Übertragung vom Handy zum Fernseher
-│   └── alerts.js          Merklisten-Hinweise (neuer Dienst, neue Staffel)
+│   ├── alerts.js          Merklisten-Hinweise (neuer Dienst, neue Staffel)
+│   ├── share.js           Links zum Teilen (Titel, Liste) und die Ziehung „Wähl für mich“
+│   ├── importers.js       Import aus Letterboxd / IMDb / Trakt (CSV, JSON, .zip)
+│   ├── review.js          Statistiken für „Mein Jahr“
+│   ├── party.js           Filmabend zu mehreren (verschlüsselte Stimmen über ntfy.sh)
+│   ├── series.js          Serien-Fortschritt Folge für Folge
+│   └── push.js            Benachrichtigungen aufs Handy über die App ntfy
 ├── sw.js                  Service Worker (Offline-Oberfläche, Cache für Poster)
 ├── manifest.webmanifest   PWA-Manifest
 ├── icons/                 App-Icon, TMDB-Logo

@@ -79,8 +79,10 @@ export function details(type, id, overrides = {}) {
     tagline: 'Un titre inventé pour les tests.',
     runtime: type === 'movie' ? 104 : undefined,
     number_of_seasons: type === 'tv' ? 2 : undefined,
-    seasons: type === 'tv' ? [{ season_number: 1, air_date: '2021-01-01' }, { season_number: 2, air_date: '2023-01-01' }] : undefined,
-    last_episode_to_air: type === 'tv' ? { season_number: 2 } : undefined,
+    seasons: type === 'tv' ? [{ season_number: 0, air_date: '2020-01-01', episode_count: 2 }, { season_number: 1, air_date: '2021-01-01', episode_count: 8 }, { season_number: 2, air_date: '2023-01-01', episode_count: 6 }] : undefined,
+    last_episode_to_air: type === 'tv' ? { season_number: 2, episode_number: 4 } : undefined,
+    next_episode_to_air: type === 'tv' ? { season_number: 2, episode_number: 5, air_date: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10) } : undefined,
+    status: type === 'tv' ? 'Returning Series' : 'Released',
     created_by: type === 'tv' ? [{ name: 'Alice Moreau' }] : undefined,
     videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'test-trailer' }] },
     'watch/providers': { results: offers(it) },
@@ -137,6 +139,20 @@ export function tmdbAnswer(path, q, state = {}) {
     const sort = q.get('sort_by') || '';
     if (sort.startsWith(dateKey)) list = [...list].sort((a, b) => (sort.endsWith('.asc') ? 1 : -1) * dateOf(a).localeCompare(dateOf(b)));
     return page(list, p);
+  }
+  if (path === '/movie/now_playing') return page(MOVIES.slice(0, 12), p);
+  if (path === '/movie/upcoming') {
+    // Release dates from 3 days ago (filtered out by the app) to a few weeks ahead.
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    return page(MOVIES.slice(6, 16).map((it, i) => ({ ...it, release_date: day(i * 5 - 3) })), p);
+  }
+  if ((m = /^\/find\/(tt\d+)$/.exec(path))) return { movie_results: m[1] === 'tt0000105' ? [MOVIES[4]] : [], tv_results: m[1] === 'tt0000203' ? [SHOWS[2]] : [] };
+  if ((m = /^\/search\/(movie|tv)$/.exec(path))) {
+    const plain = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const pool = m[1] === 'movie' ? MOVIES : SHOWS;
+    const y = q.get('primary_release_year') || q.get('first_air_date_year');
+    const hits = pool.filter((it) => plain(titleOf(it)) === plain(q.get('query') || '') && (!y || (it.release_date || it.first_air_date).startsWith(y)));
+    return page(hits, p);
   }
   if (path === '/search/multi') {
     const words = (q.get('query') || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);

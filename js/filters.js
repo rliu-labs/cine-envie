@@ -19,17 +19,62 @@ export const ERA_KEYS = Object.keys(ERAS);
 // Release periods: 'recent' = the last 3 years, a decade ('1990' = 1990-1999), 'old' = before 1970.
 export const RELEASES = ['recent', '2020', '2010', '2000', '1990', '1980', '1970', 'old'];
 export const SORTS = ['auto', 'newest', 'oldest', 'rating'];
+// Movie length: at most 1h30, at most 2h, or more than 2h (series are not filtered: their runtime is per episode).
+export const RUNTIMES = ['90', '120', 'long'];
+// Age rating: suitable for children, at most 12 or at most 16 (see CERTS).
+export const AGES = ['kids', '12', '16'];
+// Price: 'free' = free services, with or without ads, in the chosen country (instead of my subscriptions).
+export const PRICES = ['free'];
+// Titles already seen: shown or hidden from the results.
+export const SEEN = ['hide'];
 
-export const DEFAULT_FILTERS = { release: 'any', era: 'any', sort: 'auto' };
+export const DEFAULT_FILTERS = { release: 'any', era: 'any', sort: 'auto', runtime: 'any', age: 'any', price: 'any', seen: 'any' };
 export function cleanFilters(f) {
   const o = f && typeof f === 'object' ? f : {};
+  const pick = (k, list, d = 'any') => (list.includes(o[k]) ? o[k] : d);
   return {
-    release: RELEASES.includes(o.release) ? o.release : 'any',
-    era: ERA_KEYS.includes(o.era) ? o.era : 'any',
-    sort: SORTS.includes(o.sort) ? o.sort : 'auto',
+    release: pick('release', RELEASES),
+    era: pick('era', ERA_KEYS),
+    sort: pick('sort', SORTS, 'auto'),
+    runtime: pick('runtime', RUNTIMES),
+    age: pick('age', AGES),
+    price: pick('price', PRICES),
+    seen: pick('seen', SEEN),
   };
 }
-export const activeCount = (f) => ['release', 'era'].filter((k) => f[k] !== 'any').length + (f.sort !== 'auto' ? 1 : 0);
+export const activeCount = (f) => ['release', 'era', 'runtime', 'age', 'price', 'seen'].filter((k) => f[k] && f[k] !== 'any').length + (f.sort !== 'auto' ? 1 : 0);
+// Filters that TMDB recommendations cannot honour (no runtime, rating, keywords or prices there):
+// with one of them on, the search goes through /discover instead.
+export const needsDiscover = (f) => ['era', 'runtime', 'age', 'price'].some((k) => f[k] && f[k] !== 'any');
+
+// Age ratings per country, movies and series (TMDB certification.lte compares the rating's rank in
+// the country's own list). Countries not listed use the US ratings.
+export const CERTS = {
+  movie: {
+    US: { kids: 'PG', 12: 'PG-13', 16: 'R' },
+    FR: { kids: 'U', 12: '12', 16: '16' },
+    GB: { kids: 'PG', 12: '12A', 16: '15' },
+    DE: { kids: '6', 12: '12', 16: '16' },
+    ES: { kids: '7', 12: '12', 16: '16' },
+    PT: { kids: 'M/6', 12: 'M/12', 16: 'M/16' },
+    BR: { kids: 'L', 12: '12', 16: '16' },
+    NL: { kids: '6', 12: '12', 16: '16' },
+  },
+  tv: {
+    US: { kids: 'TV-G', 12: 'TV-PG', 16: 'TV-14' },
+    FR: { kids: 'TP', 12: '12', 16: '16' },
+    DE: { kids: '6', 12: '12', 16: '16' },
+    ES: { kids: '7', 12: '12', 16: '16' },
+    BR: { kids: 'L', 12: '12', 16: '16' },
+    NL: { kids: '6', 12: '12', 16: '16' },
+  },
+};
+export function certParams(type, age, region) {
+  if (!AGES.includes(age)) return {};
+  const table = CERTS[type === 'tv' ? 'tv' : 'movie'];
+  const country = table[region] ? region : 'US';
+  return { certification_country: country, 'certification.lte': table[country][age] };
+}
 
 const iso = (d) => d.toISOString().slice(0, 10);
 // Date range { from, to } ('YYYY-MM-DD', either may be undefined) of a release period.
@@ -42,9 +87,18 @@ export function releaseRange(key, today = new Date()) {
 
 // TMDB /discover parameters for the filters (merged over the caller's own parameters).
 // `base` is what the caller would send without filters; keys set to undefined are dropped by the client.
-export function discoverParams(type, f, base = {}, today = new Date()) {
+export function discoverParams(type, f, base = {}, today = new Date(), region = 'US') {
   const dateKey = type === 'tv' ? 'first_air_date' : 'primary_release_date';
   const out = { ...base };
+  if (type === 'movie' && f.runtime === '90') out['with_runtime.lte'] = 90;
+  if (type === 'movie' && f.runtime === '120') out['with_runtime.lte'] = Math.min(Number(out['with_runtime.lte']) || 120, 120);
+  if (type === 'movie' && f.runtime === 'long') { out['with_runtime.gte'] = 121; out['with_runtime.lte'] = undefined; }
+  if (f.age && f.age !== 'any') Object.assign(out, certParams(type, f.age, region));
+  if (f.price === 'free') {
+    // Any free service of the country, not my subscriptions.
+    out.with_watch_providers = undefined;
+    out.with_watch_monetization_types = 'free|ads';
+  }
   if (f.release !== 'any') {
     const { from, to } = releaseRange(f.release, today);
     out[`${dateKey}.gte`] = from;

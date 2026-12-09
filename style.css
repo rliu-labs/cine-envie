@@ -340,3 +340,63 @@ html.tv .cast .person:focus { outline: none; box-shadow: none; background: none;
 html.tv .cast .person:focus img, html.tv .cast .person:focus .noface { outline: .25rem solid var(--focus); outline-offset: .2rem; }
 html.tv .cast .person:focus strong { text-decoration: underline; }
 .warn { border-left: 3px solid #e0a020; padding: .5rem .8rem; border-radius: 6px; background: rgba(224, 160, 32, .12); }
+
+/* "Pick for me", sharing (QR code + link) */
+.surprise-row { margin: .6rem 0 0; }
+.share-box { display: flex; gap: 1rem 1.25rem; align-items: center; flex-wrap: wrap; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); }
+.share-box .qr { width: 150px; }
+.share-box > div:last-child { flex: 1 1 14rem; min-width: 0; }
+.share-box p { margin: .2rem 0; }
+.share-url { word-break: break-all; font-size: .8rem; }
+.list-share { margin: -.25rem 0 1rem; }
+html.tv .share-box .qr { width: min(14rem, 18vw); }
+
+/* "My year": tiles, bars per month, top genres (one series: one colour, values written on the bars) */
+.review .seg { margin-bottom: .5rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem; margin: .5rem 0 1rem; }
+.tile { display: grid; gap: .15rem; padding: .8rem 1rem; background: var(--bg); border: 1px solid var(--bg3); border-radius: var(--r); }
+.tile strong { font-size: 1.6rem; line-height: 1.1; }
+.tile span { color: var(--mut); font-size: .85rem; }
+.bars.months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; align-items: end; height: 9rem; margin: .25rem 0 1rem; }
+.bar { display: grid; grid-template-rows: auto 1fr auto; height: 100%; text-align: center; }
+.bar .v { font-size: .75rem; color: var(--mut); min-height: 1em; }
+.bar .fill { align-self: end; height: var(--h); min-height: 0; background: var(--acc); border-radius: 4px 4px 0 0; margin: 0 15%; }
+.bar .l { font-size: .7rem; color: var(--mut); padding-top: .2rem; border-top: 1px solid var(--bg3); white-space: nowrap; overflow: hidden; }
+.hbars { display: grid; gap: .4rem; margin: .25rem 0 .5rem; }
+.hbar { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr 2rem; gap: .6rem; align-items: center; font-size: .9rem; }
+.hbar .track { height: .8rem; background: var(--bg3); border-radius: 0 4px 4px 0; }
+.hbar .fill { display: block; height: 100%; width: var(--w); background: var(--acc); border-radius: 0 4px 4px 0; }
+.hbar .v { color: var(--mut); text-align: right; }
+
+/* Movie night together: vote card (swipe), results board */
+.surprise-row .btn { text-decoration: none; }
+.party .swipe { --dx: 0px; display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 1rem; padding: .8rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); touch-action: pan-y; user-select: none; transform: translateX(var(--dx)) rotate(calc(var(--dx) / 40)); transition: transform .15s; }
+.party .swipe img, .party .swipe .noimg { width: 100%; border-radius: 8px; aspect-ratio: 2 / 3; object-fit: cover; }
+.party .swipe h3 { margin: .2rem 0; }
+.swipe-btns { justify-content: center; margin: 1rem 0; gap: 1rem; }
+.swipe-btns button { min-width: 8rem; font-size: 1.1rem; padding: .7rem 1.2rem; }
+.party-done { font-size: 1.1rem; }
+.party-board h3.match { color: var(--acc); }
+.party-board .guest { display: inline-block; margin: 0 .4rem .2rem 0; padding: .1rem .5rem; border-radius: 999px; background: var(--bg3); }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .6rem; }
+.pcard { display: grid; gap: .2rem; font-size: .85rem; }
+.pcard img, .pcard .noimg { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; }
+.pcard small { color: var(--mut); }
+@media (max-width: 600px) { .party .swipe { grid-template-columns: 1fr; } .party .swipe img, .party .swipe .noimg { max-height: 40vh; width: auto; justify-self: center; } .party .swipe p:last-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: .2rem 0 0; } .party .swipe { padding: .6rem; gap: .5rem; } }
+@media (prefers-reduced-motion: reduce) { .party .swipe { transition: none; } }
+
+/* Series follow-up: block in the title page, "Followed series" tab, calendar */
+.track { margin: 1rem 0; padding: .8rem 1rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); }
+.track h3 { margin-top: 0; }
+.track-state { font-weight: 600; }
+.ep-pick { display: inline-flex; gap: .4rem; align-items: center; flex-wrap: wrap; color: var(--mut); font-size: .9rem; }
+.ep-pick select { padding: .3rem .5rem; }
+.shows { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.shows li { display: grid; grid-template-columns: 5rem 1fr; gap: .9rem; align-items: center; padding: .6rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); }
+.shows .show-open { padding: 0; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; }
+.shows .show-open img { width: 100%; height: 100%; object-fit: cover; }
+.shows p { margin: .2rem 0 .5rem; }
+.calendar { list-style: none; padding: 0; display: grid; gap: .4rem; }
+.calendar time { display: inline-block; min-width: 7rem; color: var(--acc); font-weight: 600; }
+.pairbox.push { margin-top: .5rem; }
+.pairbox.push code { word-break: break-all; }

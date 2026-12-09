@@ -60,6 +60,15 @@ It is an installable web app (PWA) with no server, no account and no dependencie
 | 📲 **From phone to TV in one scan** | Scan the QR code shown on the TV with your phone: the TV gets your key, settings and lists. |
 | 🌗 **Light or dark theme** | Auto, light or dark. |
 | 🔔 **Watchlist alerts** | A banner tells you when a title from your "To watch" list arrives on one of your services or gets a new season. |
+| 🎲 **Pick for me** | Can't decide? One button draws a title from your results, your "To watch" list or what's popular on your services, with "Another idea" to draw again. |
+| 🎚️ **More filters** | Length (≤ 1h30, ≤ 2h, over 2h), age rating (all ages, up to 12, up to 16), **free only** (free services with or without ads), and hide titles you have already seen. **Not for me** on a title page removes it from suggestions. |
+| 🔗 **Share** | Share a title or your "To watch" list: share sheet on a phone, link and QR code on a computer or TV. A shared list opens with "Add to To watch". |
+| 👥 **Movie night together** | The TV shows a QR code, everyone swipes the same titles on their phone (no key or account needed), and the titles everyone likes come out as a match. End-to-end encrypted through the ntfy.sh relay. |
+| 📺 **Series follow-up** | Follow a series episode by episode: next episode to watch, episodes to catch up, calendar of the coming episodes and an alert for each new one. |
+| 📲 **Phone notifications** | Alerts (new service, new season, new episode) can also reach your phone through the free ntfy app, with no account. |
+| 📥 **Import Letterboxd, IMDb, Trakt** | Load your seen titles, ratings and watchlists from their export files (Letterboxd .zip, IMDb .csv, Trakt .json): your taste profile works from day one. |
+| 📊 **My year** | Your year in movies and series: titles seen, hours of movies, average rating, favourite decade, titles per month, top genres and favourites. |
+| 🎟️ **In cinemas and coming soon** | What's showing now and the next cinema releases in your country, next to the trending titles. |
 
 ## Works on every screen
 
@@ -131,7 +140,13 @@ The **taste profile** adds to this score: each rating gives its genres an affini
 │   ├── tv.js              TV mode: remote-control navigation
 │   ├── qr.js              QR code generator (no dependency)
 │   ├── pair.js            Encrypted phone → TV transfer
-│   └── alerts.js          "To watch" alerts (new service, new season)
+│   ├── alerts.js          "To watch" alerts (new service, new season)
+│   ├── share.js           Share links (title, list) and the "Pick for me" draw
+│   ├── importers.js       Letterboxd / IMDb / Trakt import (CSV, JSON, .zip)
+│   ├── review.js          "My year" statistics
+│   ├── party.js           Movie night together (encrypted votes through ntfy.sh)
+│   ├── series.js          Series follow-up episode by episode
+│   └── push.js            Phone notifications through the ntfy app
 ├── sw.js                  Service worker (offline interface, poster cache)
 ├── manifest.webmanifest   PWA manifest
 ├── icons/                 App icon, TMDB logo
