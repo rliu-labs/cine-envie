@@ -1,16 +1,18 @@
-import { parseMood, scoreItem, genreMaps, buildProfile } from './mood.js?v=24';
-import * as api from './tmdb.js?v=24';
-import * as store from './store.js?v=24';
-import { resolveTv, setTv, isTv } from './tv.js?v=24';
-import { qrSvg } from './qr.js?v=24';
-import * as pair from './pair.js?v=24';
-import * as alerts from './alerts.js?v=24';
-import * as party from './party.js?v=24';
-import { ERA_KEYS, RELEASES, SORTS, RUNTIMES, AGES, cleanFilters, activeCount, needsDiscover, discoverParams, inRelease, sortItems } from './filters.js?v=24';
-import { readFile, mergeRows, resolve as resolveImport, unzip } from './importers.js?v=24';
-import { yearStats, seenYears, missingRuntime } from './review.js?v=24';
-import { titleLink, parseTitle, listLink, parseList, pickRandom, MAX_SHARED } from './share.js?v=24';
-import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions, countryName } from './i18n.js?v=24';
+import { parseMood, scoreItem, genreMaps, buildProfile } from './mood.js?v=25';
+import * as api from './tmdb.js?v=25';
+import * as store from './store.js?v=25';
+import { resolveTv, setTv, isTv } from './tv.js?v=25';
+import { qrSvg } from './qr.js?v=25';
+import * as pair from './pair.js?v=25';
+import * as alerts from './alerts.js?v=25';
+import * as party from './party.js?v=25';
+import * as push from './push.js?v=25';
+import { seriesState, nextEpisode, epCode } from './series.js?v=25';
+import { ERA_KEYS, RELEASES, SORTS, RUNTIMES, AGES, cleanFilters, activeCount, needsDiscover, discoverParams, inRelease, sortItems } from './filters.js?v=25';
+import { readFile, mergeRows, resolve as resolveImport, unzip } from './importers.js?v=25';
+import { yearStats, seenYears, missingRuntime } from './review.js?v=25';
+import { titleLink, parseTitle, listLink, parseList, pickRandom, MAX_SHARED } from './share.js?v=25';
+import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions, countryName } from './i18n.js?v=25';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -947,10 +949,10 @@ function viewLists() {
   view.innerHTML = `
     <section class="toolbar">
       <h2>${t('library')}</h2>
-      <div class="seg">${[['towatch', `${t('toWatch')} (${count('towatch')})`], ['seen', `${t('seenP')} (${count('seen')})`], ['taste', t('taste')], ['year', `📊 ${t('myYear')}`]].map(([v, l]) => `<button data-v="${v}" class="${v === listTab ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="seg">${[['towatch', `${t('toWatch')} (${count('towatch')})`], ['seen', `${t('seenP')} (${count('seen')})`], ['shows', `📺 ${t('showsTab')}`], ['taste', t('taste')], ['year', `📊 ${t('myYear')}`]].map(([v, l]) => `<button data-v="${v}" class="${v === listTab ? 'on' : ''}">${l}</button>`).join('')}</div>
     </section>
     ${['towatch', 'seen'].includes(listTab) && items.length ? `<div class="row list-share"><button type="button" id="shareList">🔗 ${t('shareList')}</button></div><div id="listShareBox"></div>` : ''}
-    <div id="listOut">${['taste', 'year'].includes(listTab) ? '' : grid(items, (it) => ({ rating: it.rating }))}</div>`;
+    <div id="listOut">${['taste', 'year', 'shows'].includes(listTab) ? '' : grid(items, (it) => ({ rating: it.rating }))}</div>`;
   view.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { listTab = b.dataset.v; viewLists(); }));
   $('#shareList')?.addEventListener('click', async () => {
     const box = $('#listShareBox');
@@ -961,6 +963,7 @@ function viewLists() {
   });
   if (listTab === 'taste') viewTaste(all);
   if (listTab === 'year') viewYear(all);
+  if (listTab === 'shows') viewShows(all);
 }
 
 // ---------- "My year": what was seen in a year ----------
@@ -1074,6 +1077,8 @@ function viewSettings() {
       <p class="hint">${t('importExtHint')}</p>
       <label class="btn">📥 ${t('importExtBtn')}<input id="extImp" type="file" accept=".zip,.csv,.json,application/zip,text/csv,application/json" multiple hidden></label>
       <p id="extMsg" class="hint" role="status"></p>
+      <h3>🔔 ${t('pushTitle')}</h3>
+      <div id="pushBox"></div>
       <h3>${t('hiddenTitles')}</h3>
       <p class="hint" id="hiddenMsg">${esc(t('hiddenHint')(Object.keys(store.getHidden()).length))}</p>
       ${Object.keys(store.getHidden()).length ? `<button type="button" id="unhideAll">${t('unhideAll')}</button>` : ''}
@@ -1095,6 +1100,7 @@ function viewSettings() {
     store.setDisplay(b.dataset.d); setTv(resolveTv(b.dataset.d, location.search)); viewSettings(); $(`#dispSeg [data-d="${b.dataset.d}"]`)?.focus();
   }));
   renderProviderPicker();
+  renderPush();
   $('#unhideAll')?.addEventListener('click', () => { store.clearHidden(); viewSettings(); $('#hiddenMsg')?.focus(); });
   $('#exp').addEventListener('click', () => {
     const blob = new Blob([store.exportData()], { type: 'application/json' });
@@ -1105,6 +1111,33 @@ function viewSettings() {
   $('#imp').addEventListener('change', async (e) => {
     try { const n = store.importData(await e.target.files[0].text()); $('#ioMsg').textContent = t('imported')(n); } catch (err) { $('#ioMsg').textContent = errorText(err); }
   });
+}
+
+// Phone notifications through the ntfy app.
+function renderPush(msg = '') {
+  const box = $('#pushBox');
+  if (!box) return;
+  const topic = store.getPush();
+  if (!topic) {
+    box.innerHTML = `<p class="hint">${t('pushHint')}</p><button type="button" id="pushOn">🔔 ${t('pushOn')}</button>`;
+    $('#pushOn').addEventListener('click', () => { store.setPush(push.newTopic()); renderPush(); $('#pushTest')?.focus(); });
+    return;
+  }
+  const url = push.topicUrl(topic);
+  box.innerHTML = `
+    <div class="pairbox push">
+      <div class="qr">${qrSvg(url, { label: t('pushTitle') })}</div>
+      <div><ol>${t('pushSteps').map((x) => `<li>${x}</li>`).join('')}</ol>
+        <p class="hint">${t('pushTopic')} <code>${esc(topic)}</code></p>
+        <p class="warn" role="note">${t('pushPrivacy')}</p>
+        <div class="row"><button type="button" id="pushTest">${t('pushTest')}</button><button type="button" class="link" id="pushOff">${t('pushOff')}</button></div>
+        <p class="hint" id="pushMsg" role="status">${esc(msg)}</p></div>
+    </div>`;
+  $('#pushTest').addEventListener('click', async () => {
+    try { await push.notify(topic, { title: 'Ciné‑Envie', message: t('pushTestMsg'), tags: ['tada'] }); renderPush(t('pushSent')); } catch (e) { renderPush(`${t('pairErr')} (${e.message})`); }
+    $('#pushTest')?.focus();
+  });
+  $('#pushOff').addEventListener('click', () => { store.setPush(''); renderPush(); $('#pushOn')?.focus(); });
 }
 
 // Import from Letterboxd, IMDb or Trakt: read the files, match each title to TMDB (4 at a time), save.
@@ -1220,6 +1253,7 @@ async function openDetail(type, id, opts = {}) {
               ${[1, 2, 3, 4, 5].map((n) => `<button class="star ${n <= myRating ? 'on' : ''}" data-r="${n}" aria-label="${esc(t('stars')(n))}">★</button>`).join('')}
               ${myRating ? `<button class="link" data-r="0">${t('clearRate')}</button>` : ''}
             </div>
+            ${type === 'tv' ? trackBlock(it, d, entry) : ''}
             ${castBlock}
             <div class="row where"><h3>${t('whereIn')}</h3>${countrySelect('detailCountry')}</div>
             ${offers || `<p class="hint">${t('noOffer')}</p>`}
@@ -1257,12 +1291,106 @@ async function openDetail(type, id, opts = {}) {
         if (how === 'copied' || how === 'qr') { shared = how; render(); $('[data-share]', dlg)?.focus(); }
       });
       $('[data-reroll]', dlg)?.addEventListener('click', () => opts.reroll());
+      if (type === 'tv') bindTrack(dlg, it, d, () => { render(); refreshBadges(); });
       $('[data-more]', dlg).addEventListener('click', () => {
         dlg.close(); lastQuery = t('likeQ')(titleOf(d)); location.hash = '#mood'; route();
       });
     };
     render();
   } catch (e) { dlg.innerHTML = `<div class="sheet">${errorBox(e)}</div>`; }
+}
+
+// ---------- Series follow-up, episode by episode ----------
+function trackText(st, progress) {
+  if (!st.next) return st.ended ? t('trackFinished') : (st.upcoming ? t('trackUpToDate')(fmtDay(st.upcoming.date)) : t('trackAllSeen'));
+  if (st.behind) return t('trackBehind')(epCode(st.next), st.behind);
+  if (st.upcoming) return t('trackUpToDate')(fmtDay(st.upcoming.date));
+  return progress ? t('trackAllSeen') : t('trackStart');
+}
+function trackBlock(it, d, entry) {
+  const st = seriesState(entry?.progress, d);
+  if (!entry?.follow) {
+    return `<div class="track"><h3>📺 ${t('trackTitle')}</h3><p class="hint">${t('trackHint')}</p><button type="button" data-follow>➕ ${t('follow')}</button></div>`;
+  }
+  const p = entry.progress || { s: 0, e: 0 };
+  const cur = st.seasons.find((x) => x.n === p.s);
+  return `<div class="track"><h3>📺 ${t('trackTitle')}</h3>
+    <p class="track-state">${esc(trackText(st, entry.progress))}</p>
+    <div class="row">
+      ${st.next && st.nextAired ? `<button type="button" class="primary" data-ep-next>✓ ${esc(t('epSeen')(epCode(st.next)))}</button>` : ''}
+      <label class="ep-pick">${t('seenUpTo')}
+        <select id="epS" aria-label="${esc(t('season'))}"><option value="0">—</option>${st.seasons.map((x) => `<option value="${x.n}" ${x.n === p.s ? 'selected' : ''}>${esc(t('season'))} ${x.n}</option>`).join('')}</select>
+        <select id="epE" aria-label="${esc(t('episode'))}" ${cur ? '' : 'disabled'}>${cur ? Array.from({ length: cur.count }, (_, i) => `<option value="${i + 1}" ${i + 1 === p.e ? 'selected' : ''}>${esc(t('episode'))} ${i + 1}</option>`).join('') : '<option>—</option>'}</select>
+      </label>
+      <button type="button" class="link" data-unfollow>${t('unfollow')}</button>
+    </div></div>`;
+}
+function bindTrack(dlg, it, d, redraw) {
+  const key = store.itemKey(it);
+  const focus = (sel) => { const el = $(sel, dlg); el?.focus(); return !!el; };
+  $('[data-follow]', dlg)?.addEventListener('click', () => {
+    if (!store.getEntry(it)) store.setStatus(it, 'towatch');
+    store.patchEntry(key, { follow: true });
+    store.setSnap(key, alerts.snapshot(d, api.getRegion()));
+    redraw(); focus('[data-ep-next]') || focus('#epS');
+  });
+  $('[data-unfollow]', dlg)?.addEventListener('click', () => {
+    const e = store.getEntry(it);
+    store.patchEntry(key, { follow: undefined });
+    if (e && e.status === 'towatch') store.setSnap(key, alerts.snapshot(d, api.getRegion()));
+    redraw(); focus('[data-follow]');
+  });
+  const setProgress = (p) => {
+    const st = seriesState(p, d);
+    store.patchEntry(key, { progress: p, updatedAt: Date.now() });
+    // Last episode of a finished series: the series counts as seen.
+    if (!st.next && st.ended && store.getEntry(it)?.status !== 'seen') { store.setStatus(it, 'seen'); store.patchEntry(key, { follow: true, progress: p }); }
+  };
+  $('[data-ep-next]', dlg)?.addEventListener('click', () => {
+    const next = nextEpisode(store.getEntry(it)?.progress, seriesState(null, d).seasons);
+    if (next) setProgress(next);
+    redraw(); focus('[data-ep-next]') || focus('#epS');
+  });
+  $('#epS', dlg)?.addEventListener('change', (e) => {
+    const sN = Number(e.target.value);
+    const season = seriesState(null, d).seasons.find((x) => x.n === sN);
+    setProgress(sN ? { s: sN, e: season ? season.count : 1 } : { s: 0, e: 0 });
+    redraw(); focus('#epE');
+  });
+  $('#epE', dlg)?.addEventListener('change', (e) => {
+    setProgress({ s: Number($('#epS', dlg).value), e: Number(e.target.value) });
+    redraw(); focus('#epE');
+  });
+}
+
+// "Series" tab: followed series, the next episode of each, and the calendar of the coming episodes.
+async function viewShows(all) {
+  const out = $('#listOut');
+  const followed = all.filter((e) => e.media_type === 'tv' && e.follow);
+  if (!followed.length) { out.innerHTML = `<p class="hint">${t('showsEmpty')}</p>`; return; }
+  if (!api.hasCredential()) { out.innerHTML = ''; return; }
+  out.innerHTML = skeleton(t('loading'), Math.min(6, followed.length));
+  const rows = [];
+  for (let i = 0; i < followed.length; i += 4) {
+    rows.push(...await Promise.all(followed.slice(i, i + 4).map((e) => api.details('tv', e.id).then((d) => ({ e, d, st: seriesState(e.progress, d) })).catch(() => null))));
+  }
+  if (listTab !== 'shows' || !$('#listOut')) return;
+  const ok = rows.filter(Boolean).sort((a, b) => (b.st.behind > 0) - (a.st.behind > 0) || (a.st.upcoming?.date || '9').localeCompare(b.st.upcoming?.date || '9'));
+  const soon = ok.filter((r) => r.st.upcoming).sort((a, b) => a.st.upcoming.date.localeCompare(b.st.upcoming.date));
+  out.innerHTML = `
+    <ul class="shows">${ok.map(({ e, st }) => `
+      <li>
+        <button type="button" class="card show-open" data-type="tv" data-id="${e.id}" title="${esc(e.title)}">${e.poster_path ? `<img loading="lazy" src="${esc(`${api.IMG}w185${e.poster_path}`)}" alt="">` : ''}</button>
+        <div><strong>${esc(e.title)}</strong><p class="hint">${esc(trackText(st, e.progress))}</p>
+          ${st.next && st.nextAired ? `<button type="button" class="ep-next" data-id="${e.id}">✓ ${esc(t('epSeen')(epCode(st.next)))}</button>` : ''}</div>
+      </li>`).join('')}</ul>
+    ${soon.length ? `<h3>📅 ${t('calendar')}</h3><ul class="calendar">${soon.map(({ e, st }) => `<li><time datetime="${esc(st.upcoming.date)}">${esc(fmtDay(st.upcoming.date))}</time> <strong>${esc(e.title)}</strong> <span class="hint">${esc(epCode(st.upcoming))}</span></li>`).join('')}</ul>` : ''}`;
+  out.querySelectorAll('.ep-next').forEach((b) => b.addEventListener('click', () => {
+    const r = ok.find((x) => String(x.e.id) === b.dataset.id);
+    const p = nextEpisode(store.getEntry(r.e)?.progress, r.st.seasons);
+    if (p) store.patchEntry(store.itemKey(r.e), { progress: p, updatedAt: Date.now() });
+    viewShows(Object.values(store.getList())).then(() => $(`.ep-next[data-id="${b.dataset.id}"]`)?.focus());
+  }));
 }
 
 // ---------- A list shared by someone else (#shared/m603.t1399...) ----------
@@ -1337,6 +1465,9 @@ async function viewPerson(id) {
 function refreshBadges() { if ((location.hash || '#mood') === '#lists') viewLists(); renderAlerts(); }
 
 // ---------- "To watch" alerts ----------
+const alertText = (a) => (a.kind === 'season' ? t('alertSeason')(a.title, a.n)
+  : a.kind === 'episode' ? t('alertEpisode')(a.title, epCode(a))
+    : t('alertPlatform')(a.title, a.names.join(', ')));
 // Banner at the top of the Mood and My lists pages.
 function renderAlerts() {
   const box = $('#alerts');
@@ -1345,7 +1476,7 @@ function renderAlerts() {
   const list = here && api.hasCredential() ? store.getAlerts() : [];
   box.hidden = !list.length;
   if (!list.length) { box.innerHTML = ''; return; }
-  const text = (a) => (a.kind === 'season' ? t('alertSeason')(a.title, a.n) : t('alertPlatform')(a.title, a.names.join(', ')));
+  const text = alertText;
   box.innerHTML = `
     <div class="alerts-head"><h2>${t('alertsTitle')}</h2><button type="button" class="linkish" data-clear>${t('alertsClear')}</button></div>
     <ul>${list.map((a) => `
@@ -1379,12 +1510,17 @@ async function checkAlerts() {
         const [type, id] = k.split(':');
         try {
           const cur = alerts.snapshot(await api.details(type, id), region);
-          alerts.compare(snaps[k], cur, mine).forEach((a) => found.push({ ...a, key: k, id: Number(id), media_type: type, title: list[k].title, poster_path: list[k].poster_path }));
+          alerts.compare(snaps[k], cur, mine, !!list[k].follow).forEach((a) => found.push({ ...a, key: k, id: Number(id), media_type: type, title: list[k].title, poster_path: list[k].poster_path }));
           store.setSnap(k, cur);
         } catch { /* offline or title removed: try again later */ }
       }));
     }
     store.addAlerts(found);
+    // Also on the phone, through the ntfy app, when notifications are on.
+    const topic = store.getPush();
+    if (topic && found.length) {
+      push.notify(topic, { title: t('alertsTitle').replace(/^\W+/u, ''), message: found.map(alertText).join('\n'), click: /^https:/.test(location.href) ? location.origin + location.pathname : '', tags: ['bell'] }).catch(() => {});
+    }
   } finally { checking = false; }
   renderAlerts();
 }
@@ -1442,6 +1578,8 @@ route();
 // Alerts: at startup, then whenever the app comes back to the foreground (titles checked today are skipped).
 setTimeout(checkAlerts, 1500);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAlerts(); });
+// A screen left on (often the TV) checks again every 3 hours, so phone notifications keep coming.
+setInterval(checkAlerts, 3 * 3600e3);
 
 if ('serviceWorker' in navigator) {
   // When a new version is published, reload once to show it right away.

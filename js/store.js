@@ -1,11 +1,15 @@
 // Local (browser) storage: language, country, TMDB key, "to watch" / "seen" lists, trending watch, alerts.
-const K = { active: 'cine.activeProviders', providers: 'cine.providers', mediaType: 'cine.mediaType', lang: 'cine.lang', region: 'cine.region', key: 'cine.tmdbKey', list: 'cine.list', trend: 'cine.trendSeen', display: 'cine.display', theme: 'cine.theme', snaps: 'cine.watchSnaps', alerts: 'cine.alerts', filters: 'cine.filters', hidden: 'cine.hidden' };
+const K = { push: 'cine.push', active: 'cine.activeProviders', providers: 'cine.providers', mediaType: 'cine.mediaType', lang: 'cine.lang', region: 'cine.region', key: 'cine.tmdbKey', list: 'cine.list', trend: 'cine.trendSeen', display: 'cine.display', theme: 'cine.theme', snaps: 'cine.watchSnaps', alerts: 'cine.alerts', filters: 'cine.filters', hidden: 'cine.hidden' };
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 export const getKey = () => localStorage.getItem(K.key) || '';
 export const setKey = (v) => localStorage.setItem(K.key, v.trim());
+
+// ntfy channel for phone notifications ('' = off).
+export const getPush = () => localStorage.getItem(K.push) || '';
+export const setPush = (v) => (v ? localStorage.setItem(K.push, v) : localStorage.removeItem(K.push));
 
 export const getLang = () => localStorage.getItem(K.lang) || '';
 export const setLang = (v) => localStorage.setItem(K.lang, v);
@@ -140,13 +144,13 @@ export function setSnap(key, snap) {
   all[key] = { ...snap, at: Date.now() };
   // Forget titles that left the "to watch" list.
   const list = getList();
-  for (const k of Object.keys(all)) if (list[k]?.status !== 'towatch') delete all[k];
+  for (const k of Object.keys(all)) if (list[k]?.status !== 'towatch' && !list[k]?.follow) delete all[k];
   write(K.snaps, all);
 }
 // Alerts that still apply (the title is still in "to watch").
 export function getAlerts() {
   const list = getList();
-  return read(K.alerts, []).filter((a) => list[a.key]?.status === 'towatch');
+  return read(K.alerts, []).filter((a) => list[a.key]?.status === 'towatch' || list[a.key]?.follow);
 }
 export function addAlerts(items) {
   if (!items.length) return;

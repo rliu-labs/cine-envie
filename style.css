@@ -384,3 +384,19 @@ html.tv .share-box .qr { width: min(14rem, 18vw); }
 .pcard small { color: var(--mut); }
 @media (max-width: 600px) { .party .swipe { grid-template-columns: 1fr; } .party .swipe img, .party .swipe .noimg { max-height: 40vh; width: auto; justify-self: center; } .party .swipe p:last-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: .2rem 0 0; } .party .swipe { padding: .6rem; gap: .5rem; } }
 @media (prefers-reduced-motion: reduce) { .party .swipe { transition: none; } }
+
+/* Series follow-up: block in the title page, "Followed series" tab, calendar */
+.track { margin: 1rem 0; padding: .8rem 1rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); }
+.track h3 { margin-top: 0; }
+.track-state { font-weight: 600; }
+.ep-pick { display: inline-flex; gap: .4rem; align-items: center; flex-wrap: wrap; color: var(--mut); font-size: .9rem; }
+.ep-pick select { padding: .3rem .5rem; }
+.shows { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.shows li { display: grid; grid-template-columns: 5rem 1fr; gap: .9rem; align-items: center; padding: .6rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); }
+.shows .show-open { padding: 0; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; }
+.shows .show-open img { width: 100%; height: 100%; object-fit: cover; }
+.shows p { margin: .2rem 0 .5rem; }
+.calendar { list-style: none; padding: 0; display: grid; gap: .4rem; }
+.calendar time { display: inline-block; min-width: 7rem; color: var(--acc); font-weight: 600; }
+.pairbox.push { margin-top: .5rem; }
+.pairbox.push code { word-break: break-all; }
