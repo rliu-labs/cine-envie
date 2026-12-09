@@ -50,6 +50,7 @@ C'est une application web installable (PWA), sans serveur, sans compte, sans dé
 | 📍 **Ton pays** | Choix du pays de résidence parmi environ 140 pays (Europe, Amériques, Afrique, Moyen-Orient, Asie, Océanie), directement depuis la fiche : les plateformes affichées sont celles disponibles chez toi. |
 | 🔥 **Tendances** | Films et séries tendance de la semaine, avec un badge **Nouveau** sur ce qui est apparu depuis ta dernière visite. |
 | 🎭 **Thématiques** | Parcours par genre, par popularité ou par note. |
+| 📅 **Date et époque** | Tri par plus récents, plus anciens ou mieux notés, filtre par période de sortie (récents, une décennie, avant 1970) et par époque où se déroule l'histoire (Préhistoire, Moyen Âge, Seconde Guerre mondiale, futur…), sur la recherche et les thématiques. Dire « un thriller des années 90 » ou « qui se passe au Moyen Âge » marche aussi. |
 | 🎬 **Fiche** | Résumé, réalisateur, acteurs en photo, bande‑annonce lue dans la fiche et plateformes légales du pays choisi (abonnement, gratuit, location, achat). Touche un acteur pour voir ses autres films et séries. |
 | ⭐ **Profil de goûts** | Note les titres vus de 1 à 5 étoiles : l'appli en déduit les genres que tu aimes ou évites, ajuste le classement de chaque recherche et propose une sélection « Recommandé pour toi ». |
 | 📋 **Mes listes** | « À voir » et « Vus », stockés dans le navigateur, avec export / import JSON pour changer d'appareil. |
@@ -127,6 +128,7 @@ Le **profil de goûts** s'ajoute à ce score : chaque note donne à ses genres u
 ├── js/
 │   ├── app.js             Vues, navigation par hash, fiche détaillée
 │   ├── mood.js            Analyse de l'envie et score (pur JS, testé)
+│   ├── filters.js         Filtres date et époque (pur JS, testé)
 │   ├── i18n.js            Textes dans les 7 langues, environ 140 pays, détection langue et pays
 │   ├── tmdb.js            Client API TMDB (langue et pays réglables, cache mémoire)
 │   ├── store.js           Stockage local : langue, pays, clé, listes, notes, veille

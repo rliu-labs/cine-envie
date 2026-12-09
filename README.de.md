@@ -50,6 +50,7 @@ Es ist eine installierbare Web-App (PWA) ohne Server, ohne Konto und ohne Abhän
 | 📍 **Dein Land** | Wähle dein Wohnland aus rund 140 Ländern (Europa, Amerika, Afrika, Naher Osten, Asien, Ozeanien), direkt auf der Titelseite: Angezeigt werden die Dienste, die es bei dir gibt. |
 | 🔥 **Trends** | Die Filme und Serien der Woche, mit einem **Neu**-Abzeichen für alles, was seit deinem letzten Besuch dazugekommen ist. |
 | 🎭 **Genres** | Stöbern nach Genre, Beliebtheit oder Bewertung. |
+| 📅 **Datum & Epoche** | Sortieren nach neuesten, ältesten oder bestbewerteten Titeln, Filter nach Erscheinungszeitraum (neu, ein Jahrzehnt, vor 1970) und nach der Epoche, in der die Geschichte spielt (Urzeit, Mittelalter, Zweiter Weltkrieg, Zukunft…), auf der Such- und der Genreseite. „Ein Krimi aus den 80ern“ oder „im Mittelalter“ im Satz funktioniert auch. |
 | 🎬 **Titelseite** | Inhalt, Regie, Besetzung mit Fotos, Trailer direkt auf der Seite und die legalen Angebote im gewählten Land (Abo, kostenlos, leihen, kaufen). Tippe auf eine Person, um ihre anderen Filme und Serien zu sehen. |
 | ⭐ **Geschmacksprofil** | Bewerte Gesehenes mit 1 bis 5 Sternen: Die App erkennt, welche Genres du magst oder meidest, passt die Reihenfolge jeder Suche an und schlägt eine Auswahl „Für dich empfohlen“ vor. |
 | 📋 **Meine Listen** | „Merkliste“ und „Gesehen“, im Browser gespeichert, mit JSON-Export / -Import für den Gerätewechsel. |
@@ -116,6 +117,7 @@ Das **Geschmacksprofil** fließt in diese Punkte ein: Jede Bewertung gibt ihren 
 ├── js/
 │   ├── app.js             Ansichten, Hash-Navigation, Titelseite
 │   ├── mood.js            Analyse der Stimmung und Punktevergabe (reines JS, getestet)
+│   ├── filters.js         Datums- und Epochenfilter (reines JS, getestet)
 │   ├── i18n.js            Texte in 7 Sprachen, rund 140 Länder, Erkennung des Landes
 │   ├── tmdb.js            TMDB-API-Client (Sprache und Land einstellbar, Cache im Speicher)
 │   ├── store.js           Lokaler Speicher: Sprache, Land, Schlüssel, Listen, Bewertungen, letzter Besuch

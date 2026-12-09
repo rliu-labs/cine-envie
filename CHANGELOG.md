@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- New **Date & era** panel on the mood search and genres pages: sort by relevance (or popularity), newest, oldest or top rated; filter by release period (recent, 2020s to 1970s, before 1970) and by the era the story takes place in (Prehistory, Antiquity, Middle Ages, 16th–18th century, 19th century, 1900–1939, World War II, 1950–1979, 1980s–90s, Future). Eras use TMDB keywords (`js/filters.js`). The choice is kept between visits, and a badge shows how many filters are on.
+- The mood sentence understands decades ("années 80", "90s", "aus den 80ern", "anni 70", "de los 90") as a release period, and era words ("au Moyen Âge", "set in the future", "Seconde Guerre mondiale", "im Mittelalter"…) in every language except Darija. A decade alone no longer means "classic".
+- TV mode: the remote no longer gets stuck on buttons hidden inside a closed panel.
 - Title counts now use the singular for one title in every language (for example "Also send my lists (1 title)", "1 title imported").
 - Security audit fixes: the app refuses to run inside another site's frame (clickjacking); the "Send to the other device" page warns that a link sent by someone else would deliver your key to them; imported backups and QR transfers are validated field by field; the "All offers" link only opens https addresses.
 - Service worker: the poster cache is capped at 400 images, and error responses are no longer cached.

@@ -50,6 +50,7 @@ It is an installable web app (PWA) with no server, no account and no dependencie
 | 📍 **Your country** | Pick your country of residence among about 140 countries (Europe, Americas, Africa, Middle East, Asia, Oceania), right from the title page: the services shown are the ones available where you live. |
 | 🔥 **Trending** | This week's trending movies and series, with a **New** badge on what appeared since your last visit. |
 | 🎭 **Genres** | Browse by genre, popularity or rating. |
+| 📅 **Date & era** | Sort by newest, oldest or top rated, filter by release period (recent, a decade, before 1970) and by the era the story takes place in (Prehistory, Middle Ages, World War II, the future…), on the search and genres pages. Saying “a 90s thriller” or “set in the Middle Ages” in a sentence works too. |
 | 🎬 **Title page** | Overview, director, cast with photos, trailer played right in the page, and the legal streaming offers in the chosen country (subscription, free, rent, buy). Tap an actor to see their other movies and series. |
 | ⭐ **Taste profile** | Rate the titles you have seen from 1 to 5 stars: the app works out which genres you like or avoid, adjusts the ranking of every search and offers a "Recommended for you" selection. |
 | 📋 **My lists** | "To watch" and "Seen", stored in the browser, with JSON export / import to move to another device. |
@@ -123,6 +124,7 @@ The **taste profile** adds to this score: each rating gives its genres an affini
 ├── js/
 │   ├── app.js             Views, hash navigation, title page
 │   ├── mood.js            Mood parsing and scoring (pure JS, tested)
+│   ├── filters.js         Date & era filters (pure JS, tested)
 │   ├── i18n.js            Strings in 7 languages, about 140 countries, language and country detection
 │   ├── tmdb.js            TMDB API client (configurable language and country, in-memory cache)
 │   ├── store.js           Local storage: language, country, key, lists, ratings, last visit

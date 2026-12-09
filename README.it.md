@@ -50,6 +50,7 @@ Scrivi cosa ti va di vedere come lo diresti a un amico, **in italiano, inglese, 
 | 📍 **Il tuo paese** | Scegli il paese di residenza tra circa 140 paesi (Europa, Americhe, Africa, Medio Oriente, Asia, Oceania), direttamente dalla scheda: le piattaforme mostrate sono quelle disponibili da te. |
 | 🔥 **Tendenze** | Film e serie di tendenza della settimana, con un badge **Nuovo** su ciò che è apparso dalla tua ultima visita. |
 | 🎭 **Generi** | Esplora per genere, popolarità o voto. |
+| 📅 **Data ed epoca** | Ordina per più recenti, meno recenti o più votati, filtra per periodo di uscita (recenti, un decennio, prima del 1970) e per l'epoca in cui è ambientata la storia (Preistoria, Medioevo, Seconda guerra mondiale, futuro…), nella ricerca e nei generi. Funziona anche scrivere «un thriller degli anni 90» o «ambientato nel Medioevo». |
 | 🎬 **Scheda** | Trama, regia, cast con foto, trailer nella scheda e offerte legali del paese scelto (abbonamento, gratis, noleggio, acquisto). Tocca un attore per vedere i suoi altri film e serie. |
 | ⭐ **Profilo dei gusti** | Vota da 1 a 5 stelle ciò che hai visto: l'app capisce quali generi ami o eviti, adatta l'ordine di ogni ricerca e propone una selezione «Consigliati per te». |
 | 📋 **Le mie liste** | «Da vedere» e «Visti», salvati nel browser, con esportazione / importazione JSON per cambiare dispositivo. |
@@ -116,6 +117,7 @@ Il **profilo dei gusti** si aggiunge a questo punteggio: ogni voto dà ai suoi g
 ├── js/
 │   ├── app.js             Viste, navigazione con hash, scheda dettagliata
 │   ├── mood.js            Analisi della voglia e punteggio (JS puro, testato)
+│   ├── filters.js         Filtri data ed epoca (JS puro, testato)
 │   ├── i18n.js            Testi in 7 lingue, circa 140 paesi, rilevamento del paese
 │   ├── tmdb.js            Client API TMDB (lingua e paese configurabili, cache in memoria)
 │   ├── store.js           Archiviazione locale: lingua, paese, chiave, liste, voti, ultima visita
