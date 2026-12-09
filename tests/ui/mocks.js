@@ -138,6 +138,20 @@ export function tmdbAnswer(path, q, state = {}) {
     if (sort.startsWith(dateKey)) list = [...list].sort((a, b) => (sort.endsWith('.asc') ? 1 : -1) * dateOf(a).localeCompare(dateOf(b)));
     return page(list, p);
   }
+  if (path === '/movie/now_playing') return page(MOVIES.slice(0, 12), p);
+  if (path === '/movie/upcoming') {
+    // Release dates from 3 days ago (filtered out by the app) to a few weeks ahead.
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    return page(MOVIES.slice(6, 16).map((it, i) => ({ ...it, release_date: day(i * 5 - 3) })), p);
+  }
+  if ((m = /^\/find\/(tt\d+)$/.exec(path))) return { movie_results: m[1] === 'tt0000105' ? [MOVIES[4]] : [], tv_results: m[1] === 'tt0000203' ? [SHOWS[2]] : [] };
+  if ((m = /^\/search\/(movie|tv)$/.exec(path))) {
+    const plain = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const pool = m[1] === 'movie' ? MOVIES : SHOWS;
+    const y = q.get('primary_release_year') || q.get('first_air_date_year');
+    const hits = pool.filter((it) => plain(titleOf(it)) === plain(q.get('query') || '') && (!y || (it.release_date || it.first_air_date).startsWith(y)));
+    return page(hits, p);
+  }
   if (path === '/search/multi') {
     const words = (q.get('query') || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);
     const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

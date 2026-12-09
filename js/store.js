@@ -79,19 +79,55 @@ export function setRating(it, rating) {
   write(K.list, list);
 }
 
+// Adds fields to a saved title (runtime found later, series progress...).
+export function patchEntry(key, fields) {
+  const list = getList();
+  if (!list[key]) return;
+  list[key] = { ...list[key], ...fields };
+  write(K.list, list);
+}
+
+// Titles imported from Letterboxd, IMDb or Trakt (already matched to TMDB): "seen" wins over "to watch",
+// an existing rating is kept. Returns the number of titles added or changed.
+export function importEntries(items) {
+  const list = getList();
+  let n = 0;
+  for (const it of items) {
+    const k = itemKey(it);
+    const prev = list[k];
+    const status = prev?.status === 'seen' || it.status === 'seen' ? 'seen' : 'towatch';
+    const c = cleanEntry(k, {
+      ...prev, ...it,
+      title: it.title || it.name || prev?.title, date: it.release_date || it.first_air_date || it.date || prev?.date,
+      status, rating: prev?.rating || it.rating,
+      seenAt: status === 'seen' ? (prev?.seenAt || it.seenAt || Date.now()) : undefined,
+      updatedAt: prev?.updatedAt || it.seenAt || Date.now(),
+    });
+    if (!c) continue;
+    if (JSON.stringify(c) !== JSON.stringify(prev ? cleanEntry(k, prev) : null)) n++;
+    list[k] = c;
+  }
+  write(K.list, list);
+  return n;
+}
+
 export function setStatus(it, status) {
   const list = getList();
   const k = itemKey(it);
   if (!status) delete list[k];
   else {
+    const prev = list[k] || {};
     list[k] = {
-      ...(list[k] || {}),
-      ...(status !== 'seen' ? { rating: undefined } : {}),
+      ...prev,
+      ...(status !== 'seen' ? { rating: undefined, seenAt: undefined } : {}),
       id: it.id, media_type: it.media_type,
       title: it.title || it.name, poster_path: it.poster_path,
       date: it.release_date || it.first_air_date || '',
       vote_average: it.vote_average, genre_ids: it.genre_ids || (it.genres || []).map((g) => g.id),
+      ...(Number(it.runtime) > 0 ? { runtime: Number(it.runtime) } : {}),
       status, updatedAt: Date.now(),
+      // When it was seen, for "My year" (kept if it was already seen).
+      ...(status === 'seen' ? { seenAt: prev.status === 'seen' && prev.seenAt ? prev.seenAt : Date.now() } : {}),
     };
   }
   write(K.list, list);
@@ -147,6 +183,12 @@ export function cleanEntry(k, e) {
     genre_ids: Array.isArray(e.genre_ids) ? e.genre_ids.map(Number).filter((g) => Number.isInteger(g) && g > 0).slice(0, 20) : [],
     status: e.status, updatedAt: num(e.updatedAt),
     ...(e.status === 'seen' && rating >= 1 && rating <= 5 ? { rating } : {}),
+    ...(e.status === 'seen' && num(e.seenAt) > 0 ? { seenAt: num(e.seenAt) } : {}),
+    ...(num(e.runtime) > 0 && num(e.runtime) < 2000 ? { runtime: Math.round(num(e.runtime)) } : {}),
+    // Series progress: last episode seen ({ s, e }) and "followed" flag.
+    ...(type === 'tv' && e.progress && Number.isInteger(e.progress.s) && Number.isInteger(e.progress.e) && e.progress.s >= 0 && e.progress.e >= 0
+      ? { progress: { s: Math.min(e.progress.s, 999), e: Math.min(e.progress.e, 9999) } } : {}),
+    ...(type === 'tv' && e.follow === true ? { follow: true } : {}),
   };
 }
 const cleanIds = (ids) => (Array.isArray(ids) ? [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 200) : []);

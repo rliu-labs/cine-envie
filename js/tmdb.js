@@ -74,6 +74,18 @@ export async function discover(type, params) {
   return d.results.map(withType(type));
 }
 
+// Movies in cinemas now, and coming soon, in the chosen country.
+export async function nowPlaying(page = 1) {
+  const d = await tmdb('/movie/now_playing', { region, page });
+  if (page > (d.total_pages || 1)) return [];
+  return d.results.map(withType('movie'));
+}
+export async function upcoming(page = 1) {
+  const d = await tmdb('/movie/upcoming', { region, page });
+  if (page > (d.total_pages || 1)) return [];
+  return d.results.map(withType('movie'));
+}
+
 export async function searchTitle(query, page = 1) {
   const d = await tmdb('/search/multi', { query, page });
   if (page > (d.total_pages || 1)) return [];

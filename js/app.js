@@ -6,8 +6,10 @@ import { qrSvg } from './qr.js?v=24';
 import * as pair from './pair.js?v=24';
 import * as alerts from './alerts.js?v=24';
 import { ERA_KEYS, RELEASES, SORTS, RUNTIMES, AGES, cleanFilters, activeCount, needsDiscover, discoverParams, inRelease, sortItems } from './filters.js?v=24';
+import { readFile, mergeRows, resolve as resolveImport, unzip } from './importers.js?v=24';
+import { yearStats, seenYears, missingRuntime } from './review.js?v=24';
 import { titleLink, parseTitle, listLink, parseList, pickRandom, MAX_SHARED } from './share.js?v=24';
-import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions } from './i18n.js?v=24';
+import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions, countryName } from './i18n.js?v=24';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -713,13 +715,16 @@ async function runMood(q) {
 
 // ---------- "Trending" view ----------
 let trendType = 'all';
+const fmtDay = (d) => { try { return new Intl.DateTimeFormat(intlLang(), { day: 'numeric', month: 'long' }).format(new Date(d)); } catch { return d; } };
 async function viewTrending() {
+  const cinema = trendType === 'cinema' || trendType === 'soon';
   view.innerHTML = `
     <section class="toolbar">
-      <h2>${t('trends')}</h2>
-      <div class="seg">${[['all', t('all')], ['movie', t('movies')], ['tv', t('series')]].map(([v, l]) => `<button data-v="${v}" class="${v === trendType ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <h2>${cinema ? t('inCinemas') : t('trends')}</h2>
+      <div class="seg">${[['all', t('all')], ['movie', t('movies')], ['tv', t('series')], ['cinema', `🎟️ ${t('nowPlaying')}`], ['soon', `📅 ${t('comingSoon')}`]].map(([v, l]) => `<button data-v="${v}" class="${v === trendType ? 'on' : ''}" aria-pressed="${v === trendType}">${l}</button>`).join('')}</div>
     </section><div id="trendOut">${skeleton()}</div>`;
-  view.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { trendType = b.dataset.v; viewTrending(); }));
+  view.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { trendType = b.dataset.v; viewTrending(); $(`.seg button[data-v="${trendType}"]`)?.focus(); }));
+  if (cinema) return viewCinema(trendType === 'soon');
   try {
     const type = trendType;
     const [p1, p2] = await Promise.all([api.trending(type, 'week', 1), api.trending(type, 'week', 2)]);
@@ -730,6 +735,21 @@ async function viewTrending() {
     const next = (k) => Promise.all([api.trending(type, 'week', 2 * k + 1), api.trending(type, 'week', 2 * k + 2)]).then((a) => a.flat());
     pagedGrid($('#trendOut'), items, next, (it) => ({ isNew: isNew(it) }), header, keepFn(false));
   } catch (e) { $('#trendOut').innerHTML = errorBox(e); }
+}
+
+// In cinemas now / coming soon, in the chosen country (TMDB now_playing / upcoming).
+async function viewCinema(soon) {
+  const out = $('#trendOut');
+  const today = new Date().toISOString().slice(0, 10);
+  // "Coming soon": only titles not out yet, soonest first.
+  const shape = (items) => (soon ? items.filter((it) => (it.release_date || '') > today).sort((a, b) => a.release_date.localeCompare(b.release_date)) : items);
+  try {
+    const get = (p) => (soon ? api.upcoming(p) : api.nowPlaying(p));
+    const [p1, p2] = await Promise.all([get(1), get(2)]);
+    const header = `<p class="hint">${esc(t(soon ? 'soonHint' : 'cinemaHint')(countryName(api.getRegion())))}</p>`;
+    const next = (k) => Promise.all([get(2 * k + 1), get(2 * k + 2)]).then((a) => shape(a.flat()));
+    pagedGrid(out, shape([...p1, ...p2]), next, (it) => (soon && it.release_date ? { why: t('outOn')(fmtDay(it.release_date)) } : {}), header, keepFn(false));
+  } catch (e) { out.innerHTML = errorBox(e); }
 }
 
 // ---------- "Genres" view ----------
@@ -770,10 +790,10 @@ function viewLists() {
   view.innerHTML = `
     <section class="toolbar">
       <h2>${t('library')}</h2>
-      <div class="seg">${[['towatch', `${t('toWatch')} (${count('towatch')})`], ['seen', `${t('seenP')} (${count('seen')})`], ['taste', t('taste')]].map(([v, l]) => `<button data-v="${v}" class="${v === listTab ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="seg">${[['towatch', `${t('toWatch')} (${count('towatch')})`], ['seen', `${t('seenP')} (${count('seen')})`], ['taste', t('taste')], ['year', `📊 ${t('myYear')}`]].map(([v, l]) => `<button data-v="${v}" class="${v === listTab ? 'on' : ''}">${l}</button>`).join('')}</div>
     </section>
-    ${listTab !== 'taste' && items.length ? `<div class="row list-share"><button type="button" id="shareList">🔗 ${t('shareList')}</button></div><div id="listShareBox"></div>` : ''}
-    <div id="listOut">${listTab === 'taste' ? '' : grid(items, (it) => ({ rating: it.rating }))}</div>`;
+    ${['towatch', 'seen'].includes(listTab) && items.length ? `<div class="row list-share"><button type="button" id="shareList">🔗 ${t('shareList')}</button></div><div id="listShareBox"></div>` : ''}
+    <div id="listOut">${['taste', 'year'].includes(listTab) ? '' : grid(items, (it) => ({ rating: it.rating }))}</div>`;
   view.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { listTab = b.dataset.v; viewLists(); }));
   $('#shareList')?.addEventListener('click', async () => {
     const box = $('#listShareBox');
@@ -783,6 +803,56 @@ function viewLists() {
     if (how === 'copied' || how === 'qr') box.innerHTML = shareBox(url, how);
   });
   if (listTab === 'taste') viewTaste(all);
+  if (listTab === 'year') viewYear(all);
+}
+
+// ---------- "My year": what was seen in a year ----------
+let reviewYear = null;
+async function viewYear(all) {
+  const out = $('#listOut');
+  const years = seenYears(all);
+  if (!years.length) { out.innerHTML = `<p class="hint">${t('yearEmpty')}</p>`; return; }
+  if (!years.includes(reviewYear)) reviewYear = years[0];
+  const year = reviewYear;
+  // Imported movies have no runtime yet: fetch it once (at most 300 per year) and save it.
+  const missing = api.hasCredential() ? missingRuntime(all, year).slice(0, 300) : [];
+  if (missing.length) {
+    out.innerHTML = skeleton(t('loading'), 6);
+    for (let i = 0; i < missing.length; i += 6) {
+      await Promise.all(missing.slice(i, i + 6).map((e) => api.tmdb(`/movie/${e.id}`).then((d) => {
+        if (d.runtime > 0) { store.patchEntry(store.itemKey(e), { runtime: d.runtime }); e.runtime = d.runtime; }
+      }).catch(() => {})));
+    }
+    if (listTab !== 'year' || !$('#listOut')) return;
+  }
+  const s = yearStats(all, year);
+  const gName = (g) => genreMaps(getLang()).movie[g] || genreMaps(getLang()).tv[g] || '';
+  const months = Array.from({ length: 12 }, (_, m) => { try { return new Intl.DateTimeFormat(intlLang(), { month: 'short' }).format(new Date(2026, m, 1)); } catch { return String(m + 1); } });
+  const maxM = Math.max(1, ...s.months);
+  const maxG = Math.max(1, ...s.genres.map(([, n]) => n));
+  const hours = Math.round(s.minutes / 60);
+  const tile = (n, label) => `<div class="tile"><strong>${esc(n)}</strong><span>${esc(label)}</span></div>`;
+  out.innerHTML = `
+    <section class="panel review">
+      <div class="seg" id="yearSeg" role="group" aria-label="${esc(t('myYear'))}">${years.map((y) => `<button type="button" data-y="${y}" class="${y === year ? 'on' : ''}" aria-pressed="${y === year}">${y}</button>`).join('')}</div>
+      <h3>${esc(t('yearTitle')(year))}</h3>
+      <div class="tiles">
+        ${tile(s.movies, t('movies'))}${tile(s.series, t('series'))}
+        ${s.timed ? tile(`${hours} h`, t('hoursOfFilm')) : ''}
+        ${s.avgRating ? tile(`${s.avgRating} ★`, t('avgRating')) : ''}
+        ${s.decade ? tile(t('decade')(s.decade), t('favDecade')) : ''}
+      </div>
+      <h3>${t('perMonth')}</h3>
+      <div class="bars months" role="table" aria-label="${esc(t('perMonth'))}">${s.months.map((n, m) => `
+        <div class="bar" role="row" title="${esc(`${months[m]} : ${n}`)}"><span class="v" role="cell">${n || ''}</span><span class="fill" data-h="${(n / maxM) * 100}"></span><span class="l" role="rowheader">${esc(months[m])}</span></div>`).join('')}</div>
+      ${s.genres.length ? `<h3>${t('topGenres')}</h3>
+      <div class="hbars">${s.genres.map(([g, n]) => `<div class="hbar"><span class="l">${esc(gName(g))}</span><span class="track"><span class="fill" data-w="${(n / maxG) * 100}"></span></span><span class="v">${n}</span></div>`).join('')}</div>` : ''}
+    </section>
+    ${s.favourites.length ? `<h3>${t('favourites')}</h3>${grid(s.favourites, (it) => ({ rating: it.rating }))}` : ''}`;
+  // Bar sizes through the CSSOM (the CSP forbids inline style attributes).
+  out.querySelectorAll('[data-h]').forEach((el) => el.style.setProperty('--h', `${el.dataset.h}%`));
+  out.querySelectorAll('[data-w]').forEach((el) => el.style.setProperty('--w', `${el.dataset.w}%`));
+  out.querySelectorAll('#yearSeg button').forEach((b) => b.addEventListener('click', () => { reviewYear = Number(b.dataset.y); viewYear(Object.values(store.getList())); $(`#yearSeg [data-y="${b.dataset.y}"]`)?.focus(); }));
 }
 
 async function viewTaste(all) {
@@ -843,6 +913,10 @@ function viewSettings() {
       <p class="hint">${t('backupHint')}</p>
       <div class="row"><button id="exp">${t('exp')}</button><label class="btn">${t('imp')}<input id="imp" type="file" accept="application/json" hidden></label></div>
       <p id="ioMsg" class="hint"></p>
+      <h3>${t('importExt')}</h3>
+      <p class="hint">${t('importExtHint')}</p>
+      <label class="btn">📥 ${t('importExtBtn')}<input id="extImp" type="file" accept=".zip,.csv,.json,application/zip,text/csv,application/json" multiple hidden></label>
+      <p id="extMsg" class="hint" role="status"></p>
       <h3>${t('hiddenTitles')}</h3>
       <p class="hint" id="hiddenMsg">${esc(t('hiddenHint')(Object.keys(store.getHidden()).length))}</p>
       ${Object.keys(store.getHidden()).length ? `<button type="button" id="unhideAll">${t('unhideAll')}</button>` : ''}
@@ -870,9 +944,40 @@ function viewSettings() {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `cine-envie-${new Date().toISOString().slice(0, 10)}.json` });
     a.click(); URL.revokeObjectURL(a.href);
   });
+  $('#extImp').addEventListener('change', (e) => runImport([...e.target.files]));
   $('#imp').addEventListener('change', async (e) => {
     try { const n = store.importData(await e.target.files[0].text()); $('#ioMsg').textContent = t('imported')(n); } catch (err) { $('#ioMsg').textContent = errorText(err); }
   });
+}
+
+// Import from Letterboxd, IMDb or Trakt: read the files, match each title to TMDB (4 at a time), save.
+async function runImport(files) {
+  const say = (txt) => { const m = $('#extMsg'); if (m) m.textContent = txt; };
+  try {
+    let rows = [];
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) for (const e of await unzip(await f.arrayBuffer())) rows.push(...readFile(e.name, e.text));
+      else rows.push(...readFile(f.name, await f.text()));
+    }
+    rows = mergeRows(rows).slice(0, 3000);
+    if (!rows.length) throw Object.assign(new Error('Unrecognised file'), { code: 'errBadFile' });
+    const found = [];
+    const missed = [];
+    let done = 0;
+    for (let i = 0; i < rows.length; i += 4) {
+      await Promise.all(rows.slice(i, i + 4).map(async (r) => {
+        try {
+          const it = await resolveImport(r, api.tmdb);
+          if (it) found.push({ ...it, genre_ids: it.genre_ids || (it.genres || []).map((g) => g.id), status: r.status, rating: r.rating, seenAt: r.seenAt });
+          else missed.push(r.title);
+        } catch { missed.push(r.title); }
+        done++;
+      }));
+      say(t('importing')(done, rows.length));
+    }
+    store.importEntries(found);
+    say(t('importDone')(found.length, missed.length) + (missed.length ? ` ${missed.slice(0, 15).join(', ')}${missed.length > 15 ? '…' : ''}` : ''));
+  } catch (err) { say(errorText(err)); }
 }
 
 async function renderProviderPicker() {
