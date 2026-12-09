@@ -70,3 +70,16 @@ test('"All" = all my services, the selection narrows it down', () => {
   store.setProviders('IT', []);
   assert.deepEqual(store.effectiveProviders('IT'), [], 'no service ticked = the whole catalogue');
 });
+
+test('"Not for me" titles are remembered and can be shown again', () => {
+  const it = { media_type: 'movie', id: 42, title: 'Test' };
+  assert.equal(store.isHidden(it), false);
+  store.setHidden(it, true);
+  assert.equal(store.isHidden(it), true);
+  assert.equal(store.getHidden()['movie:42'].title, 'Test');
+  store.setHidden(it, false);
+  assert.equal(store.isHidden(it), false);
+  store.setHidden(it, true);
+  store.clearHidden();
+  assert.deepEqual(store.getHidden(), {});
+});

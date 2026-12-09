@@ -1,5 +1,5 @@
 // Local (browser) storage: language, country, TMDB key, "to watch" / "seen" lists, trending watch, alerts.
-const K = { active: 'cine.activeProviders', providers: 'cine.providers', mediaType: 'cine.mediaType', lang: 'cine.lang', region: 'cine.region', key: 'cine.tmdbKey', list: 'cine.list', trend: 'cine.trendSeen', display: 'cine.display', theme: 'cine.theme', snaps: 'cine.watchSnaps', alerts: 'cine.alerts', filters: 'cine.filters' };
+const K = { active: 'cine.activeProviders', providers: 'cine.providers', mediaType: 'cine.mediaType', lang: 'cine.lang', region: 'cine.region', key: 'cine.tmdbKey', list: 'cine.list', trend: 'cine.trendSeen', display: 'cine.display', theme: 'cine.theme', snaps: 'cine.watchSnaps', alerts: 'cine.alerts', filters: 'cine.filters', hidden: 'cine.hidden' };
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -53,6 +53,17 @@ export const getFilters = () => read(K.filters, {});
 export const setFilters = (v) => write(K.filters, v);
 
 export const itemKey = (it) => `${it.media_type}:${it.id}`;
+
+// "Not for me" titles: hidden from suggestions ({ 'movie:603': { title, at } }).
+export const getHidden = () => read(K.hidden, {});
+export const isHidden = (it, hidden = getHidden()) => !!hidden[itemKey(it)];
+export function setHidden(it, on) {
+  const all = getHidden();
+  if (on) all[itemKey(it)] = { title: String(it.title || it.name || '').slice(0, 300), at: Date.now() };
+  else delete all[itemKey(it)];
+  write(K.hidden, all);
+}
+export const clearHidden = () => write(K.hidden, {});
 
 export function getList() { return read(K.list, {}); }
 export function getEntry(it) { return getList()[itemKey(it)] || null; }

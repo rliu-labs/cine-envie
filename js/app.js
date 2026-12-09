@@ -5,7 +5,8 @@ import { resolveTv, setTv, isTv } from './tv.js?v=24';
 import { qrSvg } from './qr.js?v=24';
 import * as pair from './pair.js?v=24';
 import * as alerts from './alerts.js?v=24';
-import { ERA_KEYS, RELEASES, SORTS, cleanFilters, activeCount, discoverParams, inRelease, sortItems } from './filters.js?v=24';
+import { ERA_KEYS, RELEASES, SORTS, RUNTIMES, AGES, cleanFilters, activeCount, needsDiscover, discoverParams, inRelease, sortItems } from './filters.js?v=24';
+import { titleLink, parseTitle, listLink, parseList, pickRandom, MAX_SHARED } from './share.js?v=24';
 import { intlLang, t, getLang, setLang, LANGS, moodLabel, DEFAULT_LANG, guessCountry, countryOptions } from './i18n.js?v=24';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -168,8 +169,9 @@ function grid(items, extraFn = () => ({})) {
 }
 
 // Grid with a "Show more" button: next(k) loads the k-th next batch (k = 1, 2…); duplicates are skipped.
-function pagedGrid(out, first, next, extra = () => ({}), header = '') {
+function pagedGrid(out, first, next, extra = () => ({}), header = '', keep = null) {
   if (!out) return; // the user navigated away meanwhile
+  if (keep) first = first.filter(keep);
   const shown = new Set(first.map(store.itemKey));
   out.innerHTML = header + grid(first, extra) + (first.length ? `<div class="more-row"><button type="button" class="more-btn">${t('more')}</button></div>` : '');
   const btn = $('.more-btn', out);
@@ -184,7 +186,7 @@ function pagedGrid(out, first, next, extra = () => ({}), header = '') {
         k++;
         const items = await next(k);
         if (!items.length) break;
-        fresh = items.filter((it) => !shown.has(store.itemKey(it)));
+        fresh = items.filter((it) => !shown.has(store.itemKey(it)) && (!keep || keep(it)));
       }
       fresh.forEach((it) => shown.add(store.itemKey(it)));
       const g = $('.grid', out);
@@ -307,7 +309,8 @@ function bindKeyForm() {
       await api.tmdb('/configuration');
       store.setKey(k);
       $('#keyMsg').textContent = t('keyOk');
-      setTimeout(() => { location.hash = '#mood'; route(); }, 400);
+      // A shared list waits for the key; anything else goes to the Mood page.
+      setTimeout(() => { if (!parseList(location.hash)) location.hash = '#mood'; route(); }, 400);
     } catch (err) { $('#keyMsg').textContent = errorText(err); }
   });
 }
@@ -345,6 +348,15 @@ function filterBar() {
 // ---------- "Date and era" panel: sort, release period, era the story takes place in ----------
 let datePanelOpen = false;
 const getFilters = () => cleanFilters(store.getFilters());
+// Titles to leave out of suggestions: "Not for me" ones, and seen ones when the filter says so.
+function keepFn(withSeen = true) {
+  const hidden = store.getHidden();
+  const hideSeen = withSeen && getFilters().seen === 'hide';
+  const list = hideSeen ? store.getList() : {};
+  return (it) => !hidden[store.itemKey(it)] && !(hideSeen && list[store.itemKey(it)]?.status === 'seen');
+}
+const runtimeLabel = (k) => ({ 90: t('rt90'), 120: t('rt120'), long: t('rtLong') })[k];
+const ageLabel = (k) => (k === 'kids' ? t('ageKids') : t('ageUpTo')(Number(k)));
 const releaseLabel = (k) => (k === 'recent' ? t('recentR') : k === 'old' ? t('before1970') : t('decade')(Number(k)));
 const sortLabel = (k) => ({ auto: t('sortAuto'), newest: t('newest'), oldest: t('oldest'), rating: t('topRated') })[k];
 function datePanel(autoLabel = t('sortAuto')) {
@@ -356,10 +368,14 @@ function datePanel(autoLabel = t('sortAuto')) {
       </div>`;
   return `
     <details class="dpanel" id="datePanel" ${datePanelOpen ? 'open' : ''}>
-      <summary>📅 ${t('dateEra')}${n ? ` <span class="dcount">${n}</span>` : ''}</summary>
+      <summary>🎚️ ${t('filtersT')}${n ? ` <span class="dcount">${n}</span>` : ''}</summary>
       ${row('sort', t('sortBy'), SORTS.map((k) => [k, k === 'auto' ? autoLabel : sortLabel(k)]))}
       ${row('release', t('released'), [['any', t('allShort')], ...RELEASES.map((k) => [k, releaseLabel(k)])])}
       ${row('era', t('setIn'), [['any', t('allShort')], ...ERA_KEYS.map((k) => [k, t('eras')[k]])])}
+      ${row('runtime', t('duration'), [['any', t('allShort')], ...RUNTIMES.map((k) => [k, runtimeLabel(k)])])}
+      ${row('age', t('ageT'), [['any', t('allShort')], ...AGES.map((k) => [k, ageLabel(k)])])}
+      ${row('price', t('priceT'), [['any', t('priceMine')], ['free', `🆓 ${t('freeOnly')}`]])}
+      ${row('seen', t('seenRow'), [['any', t('showSeen')], ['hide', t('hideSeen')]])}
       ${n ? `<button type="button" class="dreset link">${t('resetFilters')}</button>` : ''}
     </details>`;
 }
@@ -422,6 +438,7 @@ async function viewMood() {
         <button class="primary">${t('find')}</button>
       </form>
       <p class="hint" id="voiceMsg" role="status" hidden></p>
+      <div class="row surprise-row"><button type="button" id="surpriseBtn">🎲 ${t('surprise')}</button></div>
       <div class="chips" id="presets" ${isTitle ? 'hidden' : ''}>${presets.map((p) => `<button type="button" class="chip" data-q="${esc(p)}">${esc(p)}</button>`).join('')}</div>
     </section>
     <div id="moodOut"></div>`;
@@ -437,10 +454,56 @@ async function viewMood() {
   }));
   bindSuggestions(input, go);
   if (SR) $('#micBtn').addEventListener('click', () => startVoice(input, go));
+  $('#surpriseBtn').addEventListener('click', () => surprise());
   rerun();
   // Load the country's service logos and names, then redraw the bar.
   if ((!providerNames.size || store.getProviders(api.getRegion()).some((id) => !providerNames.has(id))) && api.hasCredential()) { await loadProviderNames(); if ($('#filterBox')) bindFilterBar(rerun); }
 }
+
+// ---------- "Pick for me": a random title ----------
+// Drawn from the results on screen, otherwise from "To watch", otherwise from popular titles
+// matching the filters and services. Seen and "Not for me" titles are left out.
+const recentPicks = new Set();
+async function surprise() {
+  const btn = $('#surpriseBtn');
+  const msg = $('#voiceMsg');
+  const list = store.getList();
+  const keep = keepFn();
+  const fresh = (it) => list[store.itemKey(it)]?.status !== 'seen' && keep(it);
+  let pool = [...view.querySelectorAll('#moodOut .card')].map((c) => ({ media_type: c.dataset.type, id: Number(c.dataset.id) })).filter(fresh);
+  if (!pool.length) pool = Object.values(list).filter((e) => e.status === 'towatch' && keep(e));
+  if (btn) btn.disabled = true;
+  try {
+    if (!pool.length) {
+      const type = store.getMediaType();
+      const types = type === 'all' ? ['movie', 'tv'] : [type];
+      // A random page among the first three, then page 1 if that one is empty (narrow filters).
+      const fetchPage = (page) => Promise.all(types.map((ty) => api.discover(ty, { ...discoverParams(ty, getFilters(), { sort_by: 'popularity.desc', 'vote_count.gte': 300 }, new Date(), api.getRegion()), page })))
+        .then((lists) => lists.flat().filter(fresh));
+      const page = 1 + Math.floor(Math.random() * 3);
+      pool = await fetchPage(page);
+      if (!pool.length && page > 1) pool = await fetchPage(1);
+    }
+    const pick = pickRandom(pool, recentPicks);
+    if (!pick) { if (msg) { msg.hidden = false; msg.textContent = t('surpriseNone'); } return; }
+    recentPicks.add(store.itemKey(pick));
+    if (msg) msg.hidden = true;
+    openDetail(pick.media_type, pick.id, { reroll: surprise }); // replaces the open title page, if any
+  } catch (e) { if (msg) { msg.hidden = false; msg.textContent = errorText(e); } } finally { if (btn) btn.disabled = false; }
+}
+
+// ---------- Sharing: native share sheet on phones, otherwise copy the link and show a QR code ----------
+async function shareLink(url, title, text) {
+  if (!isTv() && navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title, text, url }); return 'shared'; } catch { return 'cancelled'; }
+  }
+  if (!isTv()) { try { await navigator.clipboard.writeText(url); return 'copied'; } catch { /* no clipboard: the QR code and the link remain */ } }
+  return 'qr';
+}
+const shareBox = (url, how) => `<div class="share-box" role="status">
+    <div class="qr">${qrSvg(url, { label: t('share') })}</div>
+    <div><p>${how === 'copied' ? t('linkCopied') : t('scanShare')}</p><p class="hint share-url">${esc(url)}</p></div>
+  </div>`;
 
 // ---------- Suggestions while typing ----------
 let suggTimer = 0;
@@ -549,7 +612,7 @@ async function runMood(q) {
     release: chosen.release !== 'any' ? chosen.release : (mood.release || 'any'),
     era: chosen.era !== 'any' ? chosen.era : (mood.era || 'any'),
   };
-  const dated = f.release !== 'any' || f.era !== 'any';
+  const dated = f.release !== 'any' || needsDiscover(f);
   out.innerHTML = skeleton(t('searching'));
   try {
     const pool = new Map();
@@ -568,7 +631,7 @@ async function runMood(q) {
       if (ref) {
         const recs = await api.recommendations(ref.media_type, ref.id);
         // An era cannot be checked on recommendations (TMDB gives no keywords there): then search like with services.
-        if (!api.getProviders().length && f.era === 'any') add(recs.map((r) => ({ ...r, _fromSimilar: true })), t('closeTo')(titleOf(ref)));
+        if (!api.getProviders().length && !needsDiscover(f)) add(recs.map((r) => ({ ...r, _fromSimilar: true })), t('closeTo')(titleOf(ref)));
         else {
           // With a services filter: search the same genres as the reference title on your
           // services, and favour what is also among its recommendations.
@@ -596,7 +659,7 @@ async function runMood(q) {
         [`${dateKey}.gte`]: ownDates && mood.recent ? recentFrom : undefined,
         [`${dateKey}.lte`]: ownDates && mood.classic ? '2005-12-31' : undefined,
         'with_runtime.lte': mood.short && type === 'movie' ? 105 : undefined,
-      });
+      }, today, api.getRegion());
     };
     const why = moods.length ? t('fits')(moods.join(', ')) : t('popular');
     // Pages p1 and p2 of the TMDB search for each type (movies / series).
@@ -611,10 +674,11 @@ async function runMood(q) {
     await fetchPages(1, 2);
 
     const profile = tasteProfile();
+    const keep = keepFn();
     const used = new Set();
     // Rank everything found and not shown yet.
     const ranked = () => {
-      let items = [...pool.values()].filter((it) => !used.has(store.itemKey(it)));
+      let items = [...pool.values()].filter((it) => !used.has(store.itemKey(it)) && keep(it));
       if (recKeys) items.forEach((it) => { if (recKeys.has(store.itemKey(it))) { it._fromSimilar = true; it._why = refWhy; } });
       if (mood.type !== 'all') items = items.filter((it) => it.media_type === mood.type);
       if (ref) items = items.filter((it) => !(it.id === ref.id && it.media_type === ref.media_type));
@@ -629,11 +693,14 @@ async function runMood(q) {
       mood.similarTo ? (ref ? `${t('near')} <b>${esc(titleOf(ref))}</b> (${esc(year(ref))})` : esc(t('notFound')(mood.similarTo))) : '',
       mood.type !== 'all' ? t('only')(mood.type) : '',
       profile.count >= 3 ? `<i>${t('tasteBoost')}</i>` : '',
-      api.getProviders().length ? `${t('onWhere').toLowerCase()} <b>${esc(api.getProviders().map((id) => provName(id) || id).join(', '))}</b>` : '',
+      f.price === 'free' ? `<b>🆓 ${esc(t('freeOnly').toLowerCase())}</b>` : api.getProviders().length ? `${t('onWhere').toLowerCase()} <b>${esc(api.getProviders().map((id) => provName(id) || id).join(', '))}</b>` : '',
       mood.recent && f.release === 'any' ? `<b>${t('recent')}</b>` : '', mood.classic ? `<b>${t('classic')}</b>` : '', mood.short ? `<b>${t('short')}</b>` : '',
       f.release !== 'any' ? t('releasedIn')(esc(releaseLabel(f.release))) : '',
       f.era !== 'any' ? t('setInSum')(esc(t('eras')[f.era])) : '',
       f.sort !== 'auto' ? `${esc(t('sortBy').toLowerCase())} <b>${esc(sortLabel(f.sort).toLowerCase())}</b>` : '',
+      f.runtime !== 'any' ? `${esc(t('duration').toLowerCase())} <b>${esc(runtimeLabel(f.runtime))}</b>` : '',
+      f.age !== 'any' ? `${esc(t('ageT').toLowerCase())} <b>${esc(ageLabel(f.age))}</b>` : '',
+      f.seen === 'hide' ? esc(t('noSeenSum')) : '',
     ].filter(Boolean).join(' · ');
     // "Show more": first the rest of what was already found, then the next TMDB pages.
     const next = async (k) => {
@@ -661,7 +728,7 @@ async function viewTrending() {
     const nb = items.filter(isNew).length;
     const header = (api.getProviders().length ? `<p class="hint">${t('trendsAllPlatforms')}</p>` : '') + (nb ? `<p class="hint">${t('newSince')(nb)}</p>` : '');
     const next = (k) => Promise.all([api.trending(type, 'week', 2 * k + 1), api.trending(type, 'week', 2 * k + 2)]).then((a) => a.flat());
-    pagedGrid($('#trendOut'), items, next, (it) => ({ isNew: isNew(it) }), header);
+    pagedGrid($('#trendOut'), items, next, (it) => ({ isNew: isNew(it) }), header, keepFn(false));
   } catch (e) { $('#trendOut').innerHTML = errorBox(e); }
 }
 
@@ -687,10 +754,10 @@ async function viewGenres() {
   refreshPill();
   try {
     const type = genreState.type;
-    const params = discoverParams(type, getFilters(), { with_genres: genreState.genre, sort_by: 'popularity.desc', 'vote_count.gte': 150 });
+    const params = discoverParams(type, getFilters(), { with_genres: genreState.genre, sort_by: 'popularity.desc', 'vote_count.gte': 150 }, new Date(), api.getRegion());
     const [a, b] = await Promise.all([api.discover(type, params), api.discover(type, { ...params, page: 2 })]);
     const next = (k) => Promise.all([api.discover(type, { ...params, page: 2 * k + 1 }), api.discover(type, { ...params, page: 2 * k + 2 })]).then((r) => r.flat());
-    pagedGrid($('#genreOut'), [...a, ...b], next);
+    pagedGrid($('#genreOut'), [...a, ...b], next, () => ({}), '', keepFn());
   } catch (e) { $('#genreOut').innerHTML = errorBox(e); }
 }
 
@@ -704,8 +771,17 @@ function viewLists() {
     <section class="toolbar">
       <h2>${t('library')}</h2>
       <div class="seg">${[['towatch', `${t('toWatch')} (${count('towatch')})`], ['seen', `${t('seenP')} (${count('seen')})`], ['taste', t('taste')]].map(([v, l]) => `<button data-v="${v}" class="${v === listTab ? 'on' : ''}">${l}</button>`).join('')}</div>
-    </section><div id="listOut">${listTab === 'taste' ? '' : grid(items, (it) => ({ rating: it.rating }))}</div>`;
+    </section>
+    ${listTab !== 'taste' && items.length ? `<div class="row list-share"><button type="button" id="shareList">🔗 ${t('shareList')}</button></div><div id="listShareBox"></div>` : ''}
+    <div id="listOut">${listTab === 'taste' ? '' : grid(items, (it) => ({ rating: it.rating }))}</div>`;
   view.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { listTab = b.dataset.v; viewLists(); }));
+  $('#shareList')?.addEventListener('click', async () => {
+    const box = $('#listShareBox');
+    if (box.innerHTML) { box.innerHTML = ''; return; }
+    const url = listLink(location.origin + location.pathname, items);
+    const how = await shareLink(url, 'Ciné‑Envie', t('shareListText')(Math.min(items.length, MAX_SHARED)));
+    if (how === 'copied' || how === 'qr') box.innerHTML = shareBox(url, how);
+  });
   if (listTab === 'taste') viewTaste(all);
 }
 
@@ -725,7 +801,7 @@ async function viewTaste(all) {
     <h3>${t('forYou')}</h3><div id="forYou">${skeleton(t('loading'), 6)}</div>`;
   if (!api.hasCredential()) { $('#forYou').innerHTML = ''; return; }
   try {
-    const known = new Set(all.map((e) => `${e.media_type}:${e.id}`));
+    const known = new Set([...all.map((e) => `${e.media_type}:${e.id}`), ...Object.keys(store.getHidden())]);
     const mood = { movieGenres: new Set(), tvGenres: new Set(), exclude: new Set(profile.disliked) };
     const jobs = ['movie', 'tv'].map((type) => {
       const map = genreMaps('en')[type];
@@ -767,6 +843,9 @@ function viewSettings() {
       <p class="hint">${t('backupHint')}</p>
       <div class="row"><button id="exp">${t('exp')}</button><label class="btn">${t('imp')}<input id="imp" type="file" accept="application/json" hidden></label></div>
       <p id="ioMsg" class="hint"></p>
+      <h3>${t('hiddenTitles')}</h3>
+      <p class="hint" id="hiddenMsg">${esc(t('hiddenHint')(Object.keys(store.getHidden()).length))}</p>
+      ${Object.keys(store.getHidden()).length ? `<button type="button" id="unhideAll">${t('unhideAll')}</button>` : ''}
       <h3>${t('install')}</h3>
       <p class="hint">${t('installHint')}</p>
     </section>`;
@@ -785,6 +864,7 @@ function viewSettings() {
     store.setDisplay(b.dataset.d); setTv(resolveTv(b.dataset.d, location.search)); viewSettings(); $(`#dispSeg [data-d="${b.dataset.d}"]`)?.focus();
   }));
   renderProviderPicker();
+  $('#unhideAll')?.addEventListener('click', () => { store.clearHidden(); viewSettings(); $('#hiddenMsg')?.focus(); });
   $('#exp').addEventListener('click', () => {
     const blob = new Blob([store.exportData()], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `cine-envie-${new Date().toISOString().slice(0, 10)}.json` });
@@ -820,13 +900,16 @@ async function renderProviderPicker() {
 }
 
 // ---------- Title dialog ----------
-async function openDetail(type, id) {
+async function openDetail(type, id, opts = {}) {
   const dlg = $('#detail');
   dlg.innerHTML = `<div class="sheet"><div class="sk-backdrop" aria-hidden="true"></div><div class="body"><p class="sr-only" role="status">${t('loading')}</p><div class="sk-line wide"></div><div class="sk-line"></div><div class="sk-line"></div></div></div>`;
-  dlg.showModal();
-  // Empty the dialog on close so that a playing trailer stops.
-  dlg.addEventListener('close', () => { dlg.innerHTML = ''; }, { once: true });
+  if (!dlg.open) {
+    dlg.showModal();
+    // Empty the dialog on close so that a playing trailer stops.
+    dlg.addEventListener('close', () => { dlg.innerHTML = ''; }, { once: true });
+  }
   let playing = false;
+  let shared = ''; // '' or how the link was shared ('copied', 'qr')
   try {
     const d = await api.details(type, id);
     const it = { ...d, media_type: type, genre_ids: d.genres.map((g) => g.id) };
@@ -843,6 +926,8 @@ async function openDetail(type, id) {
       const entry = store.getEntry(it);
       const st = entry?.status;
       const myRating = entry?.rating || 0;
+      const hidden = store.isHidden(it);
+      const link = titleLink(location.origin + location.pathname, it);
       // All regions come in one response: changing country needs no new request.
       const prov = d['watch/providers']?.results?.[api.getRegion()] || {};
       const offers = provRow(t('flatrate'), prov.flatrate) + provRow(t('free'), [...(prov.free || []), ...(prov.ads || [])]) + provRow(t('rent'), prov.rent) + provRow(t('buy'), prov.buy);
@@ -863,7 +948,11 @@ async function openDetail(type, id) {
               <button data-s="seen" class="${st === 'seen' ? 'primary' : ''}">${st === 'seen' ? t('isSeen') : t('markSeen')}</button>
               ${trailer ? `<button type="button" data-trailer>${playing ? t('closeTrailer') : t('trailer')}</button>` : ''}
               <button data-more>${t('similar')}</button>
+              <button type="button" data-hide aria-pressed="${hidden}">${hidden ? t('hiddenOn') : `👎 ${t('notForMe')}`}</button>
+              <button type="button" data-share aria-expanded="${!!shared}">🔗 ${t('share')}</button>
+              ${opts.reroll ? `<button type="button" data-reroll>🎲 ${t('another')}</button>` : ''}
             </div>
+            ${shared ? shareBox(link, shared) : ''}
             <div class="rating">
               <span class="hint">${t('rate')}</span>
               ${[1, 2, 3, 4, 5].map((n) => `<button class="star ${n <= myRating ? 'on' : ''}" data-r="${n}" aria-label="${esc(t('stars')(n))}">★</button>`).join('')}
@@ -894,12 +983,50 @@ async function openDetail(type, id) {
       dlg.querySelectorAll('[data-person]').forEach((b) => b.addEventListener('click', () => {
         dlg.close(); location.hash = `#person/${b.dataset.person}`;
       }));
+      $('[data-hide]', dlg).addEventListener('click', () => {
+        const on = !store.isHidden(it);
+        store.setHidden(it, on);
+        if (on) view.querySelectorAll(`.card[data-type="${type}"][data-id="${it.id}"]`).forEach((c) => c.remove());
+        render(); $('[data-hide]', dlg)?.focus();
+      });
+      $('[data-share]', dlg).addEventListener('click', async () => {
+        if (shared) { shared = ''; render(); $('[data-share]', dlg)?.focus(); return; }
+        const how = await shareLink(link, titleOf(d), t('shareText')(titleOf(d)));
+        if (how === 'copied' || how === 'qr') { shared = how; render(); $('[data-share]', dlg)?.focus(); }
+      });
+      $('[data-reroll]', dlg)?.addEventListener('click', () => opts.reroll());
       $('[data-more]', dlg).addEventListener('click', () => {
         dlg.close(); lastQuery = t('likeQ')(titleOf(d)); location.hash = '#mood'; route();
       });
     };
     render();
   } catch (e) { dlg.innerHTML = `<div class="sheet">${errorBox(e)}</div>`; }
+}
+
+// ---------- A list shared by someone else (#shared/m603.t1399...) ----------
+async function viewShared(refs) {
+  document.querySelectorAll('nav a').forEach((a) => a.classList.remove('on'));
+  view.innerHTML = `<section class="toolbar"><h2>${esc(t('sharedTitle')(refs.length))}</h2></section><div id="sharedOut">${skeleton(t('loading'), Math.min(refs.length, 12))}</div>`;
+  const items = [];
+  for (let i = 0; i < refs.length; i += 6) {
+    const got = await Promise.all(refs.slice(i, i + 6).map((r) => api.details(r.media_type, r.id)
+      .then((d) => ({ ...d, media_type: r.media_type, genre_ids: (d.genres || []).map((g) => g.id) })).catch(() => null)));
+    items.push(...got.filter(Boolean));
+  }
+  const out = $('#sharedOut');
+  if (!out) return;
+  const add = () => {
+    const list = store.getList();
+    const missing = items.filter((it) => !list[store.itemKey(it)]);
+    out.innerHTML = `<p class="hint">${t('sharedHint')}</p>
+      ${missing.length ? `<div class="row"><button type="button" class="primary" id="addAll">＋ ${esc(t('addAll')(missing.length))}</button></div>` : `<p class="hint">✔ ${t('allInLists')}</p>`}
+      ${grid(items)}`;
+    $('#addAll')?.addEventListener('click', () => {
+      missing.forEach((it) => { store.setStatus(it, 'towatch'); store.setSnap(store.itemKey(it), alerts.snapshot(it, api.getRegion())); });
+      add(); $('.card', out)?.focus();
+    });
+  };
+  add();
 }
 
 // ---------- Person page ----------
@@ -1019,6 +1146,11 @@ function route() {
   const p = pair.parsePair(location.hash);
   renderAlerts();
   if (p) { viewPair(p); window.scrollTo(0, 0); return; }
+  // Shared links: a title opens over the Mood page; a list gets its own page.
+  const one = parseTitle(location.hash);
+  if (one) { pendingTitle = one; history.replaceState(null, '', `${location.pathname}#mood`); }
+  const shared = parseList(location.hash);
+  if (shared && api.hasCredential()) { viewShared(shared); window.scrollTo(0, 0); return; }
   const person = /^#person\/(\d+)$/.exec(location.hash);
   if (person && api.hasCredential()) { viewPerson(person[1]); window.scrollTo(0, 0); return; }
   const h = ROUTES[location.hash] ? location.hash : '#mood';
@@ -1026,7 +1158,9 @@ function route() {
   if (!api.hasCredential() && h !== '#lists') return needKey();
   ROUTES[h]();
   window.scrollTo(0, 0);
+  if (pendingTitle && api.hasCredential()) { const { type, id } = pendingTitle; pendingTitle = null; openDetail(type, id); }
 }
+let pendingTitle = null;
 
 view.addEventListener('click', (e) => {
   const c = e.target.closest('.card');

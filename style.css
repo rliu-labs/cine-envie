@@ -340,3 +340,13 @@ html.tv .cast .person:focus { outline: none; box-shadow: none; background: none;
 html.tv .cast .person:focus img, html.tv .cast .person:focus .noface { outline: .25rem solid var(--focus); outline-offset: .2rem; }
 html.tv .cast .person:focus strong { text-decoration: underline; }
 .warn { border-left: 3px solid #e0a020; padding: .5rem .8rem; border-radius: 6px; background: rgba(224, 160, 32, .12); }
+
+/* "Pick for me", sharing (QR code + link) */
+.surprise-row { margin: .6rem 0 0; }
+.share-box { display: flex; gap: 1rem 1.25rem; align-items: center; flex-wrap: wrap; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); }
+.share-box .qr { width: 150px; }
+.share-box > div:last-child { flex: 1 1 14rem; min-width: 0; }
+.share-box p { margin: .2rem 0; }
+.share-url { word-break: break-all; font-size: .8rem; }
+.list-share { margin: -.25rem 0 1rem; }
+html.tv .share-box .qr { width: min(14rem, 18vw); }
