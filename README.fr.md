@@ -60,6 +60,15 @@ C'est une application web installable (PWA), sans serveur, sans compte, sans dé
 | 📲 **Du téléphone à la télé en un scan** | Scanne avec ton téléphone le QR code affiché sur la télé : elle reçoit ta clé, tes réglages et tes listes. |
 | 🌗 **Thème clair ou sombre** | Auto, clair ou sombre. |
 | 🔔 **Alertes À voir** | Un bandeau prévient quand un titre de ta liste « À voir » arrive sur une de tes plateformes ou a une nouvelle saison. |
+| 🎲 **Choisis pour moi** | Tu n'arrives pas à te décider ? Un bouton tire au sort un titre parmi tes résultats, ta liste « À voir » ou ce qui marche sur tes plateformes, avec « Une autre idée » pour retirer. |
+| 🎚️ **Plus de filtres** | Durée (≤ 1h30, ≤ 2h, plus de 2h), âge (tous publics, jusqu'à 12 ou 16 ans), **gratuit uniquement** (plateformes gratuites avec ou sans pub), et masquer les titres déjà vus. **Pas pour moi** sur une fiche retire le titre des suggestions. |
+| 🔗 **Partager** | Partage un titre ou ta liste « À voir » : menu de partage sur téléphone, lien et QR code sur ordinateur ou télé. Une liste partagée s'ouvre avec « Ajouter à À voir ». |
+| 👥 **Soirée à plusieurs** | La télé affiche un QR code, chacun swipe les mêmes titres sur son téléphone (sans clé ni compte), et les titres que tout le monde aime sortent en « match ». Chiffré de bout en bout via le relais ntfy.sh. |
+| 📺 **Suivi des séries** | Suis une série épisode par épisode : prochain épisode à voir, épisodes à rattraper, calendrier des prochains épisodes et alerte à chaque nouveau. |
+| 📲 **Notifications sur le téléphone** | Les alertes (nouvelle plateforme, nouvelle saison, nouvel épisode) peuvent aussi arriver sur ton téléphone via l'appli gratuite ntfy, sans compte. |
+| 📥 **Import Letterboxd, IMDb, Trakt** | Récupère tes titres vus, notes et listes de suivi depuis leurs fichiers d'export (.zip Letterboxd, .csv IMDb, .json Trakt) : ton profil de goûts marche dès le premier jour. |
+| 📊 **Mon année** | Ton année en films et séries : titres vus, heures de films, note moyenne, décennie préférée, titres par mois, genres favoris et coups de cœur. |
+| 🎟️ **Au cinéma et bientôt** | Les films à l'affiche et les prochaines sorties en salle dans ton pays, à côté des tendances. |
 
 ## Compatible avec tous les écrans
 
@@ -135,7 +144,13 @@ Le **profil de goûts** s'ajoute à ce score : chaque note donne à ses genres u
 │   ├── tv.js              Mode TV : navigation à la télécommande
 │   ├── qr.js              Générateur de QR code (sans dépendance)
 │   ├── pair.js            Transfert chiffré du téléphone vers la télé
-│   └── alerts.js          Alertes « À voir » (nouvelle plateforme, nouvelle saison)
+│   ├── alerts.js          Alertes « À voir » (nouvelle plateforme, nouvelle saison)
+│   ├── share.js           Liens de partage (titre, liste) et tirage « Choisis pour moi »
+│   ├── importers.js       Import Letterboxd / IMDb / Trakt (CSV, JSON, .zip)
+│   ├── review.js          Statistiques de « Mon année »
+│   ├── party.js           Soirée à plusieurs (votes chiffrés via ntfy.sh)
+│   ├── series.js          Suivi des séries épisode par épisode
+│   └── push.js            Notifications sur le téléphone via l'appli ntfy
 ├── sw.js                  Service worker (interface hors ligne, cache des affiches)
 ├── manifest.webmanifest   Manifeste PWA
 ├── icons/                 Icône de l'appli, logo TMDB

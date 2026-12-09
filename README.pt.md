@@ -60,6 +60,15 @@ Escreves o que te apetece ver como dirias a um amigo, **em português, inglês, 
 | 📲 **Do telemóvel para a TV num scan** | Lê com o telemóvel o código QR mostrado na TV: recebe a chave, as definições e as listas. |
 | 🌗 **Tema claro ou escuro** | Auto, claro ou escuro. |
 | 🔔 **Avisos Para ver** | Um aviso diz-te quando um título da lista «Para ver» chega a uma das tuas plataformas ou tem nova temporada. |
+| 🎲 **Escolhe por mim** | Não te decides? Um botão sorteia um título entre os teus resultados, a lista «Para ver» ou o que está a dar nos teus serviços, com «Outra ideia» para sortear de novo. |
+| 🎚️ **Mais filtros** | Duração (≤ 1h30, ≤ 2h, mais de 2h), idade (todos os públicos, até 12 ou 16 anos), **só grátis** (serviços gratuitos com ou sem anúncios) e esconder o que já viste. **Não é para mim** numa ficha tira o título das sugestões. |
+| 🔗 **Partilhar** | Partilha um título ou a lista «Para ver»: menu de partilha no telemóvel, link e código QR no computador ou na TV. Uma lista partilhada abre com «Juntar a Para ver». |
+| 👥 **Noite de cinema em grupo** | A TV mostra um código QR, cada um desliza os mesmos títulos no telemóvel (sem chave nem conta) e os que todos gostam saem como «match». Cifrado ponta a ponta através do relé ntfy.sh. |
+| 📺 **Acompanhar séries** | Segue uma série episódio a episódio: próximo episódio, episódios por ver, calendário dos próximos e alerta a cada novo. |
+| 📲 **Notificações no telemóvel** | Os alertas (novo serviço, temporada ou episódio) também podem chegar ao telemóvel com a app gratuita ntfy, sem conta. |
+| 📥 **Importar do Letterboxd, IMDb, Trakt** | Recupera vistos, notas e listas a partir dos ficheiros de exportação (.zip do Letterboxd, .csv do IMDb, .json do Trakt): o perfil de gostos funciona desde o primeiro dia. |
+| 📊 **O meu ano** | O teu ano em filmes e séries: títulos vistos, horas de filmes, nota média, década preferida, títulos por mês, géneros e favoritos. |
+| 🎟️ **No cinema e em breve** | Os filmes em exibição e as próximas estreias no cinema do teu país, ao lado das tendências. |
 
 ## Compatível com todos os ecrãs
 
@@ -124,7 +133,13 @@ O **perfil de gostos** soma-se a esta pontuação: cada nota dá aos seus géner
 │   ├── tv.js              Modo TV: navegação com o comando
 │   ├── qr.js              Gerador de códigos QR (sem dependências)
 │   ├── pair.js            Transferência cifrada do telemóvel para a TV
-│   └── alerts.js          Avisos «Para ver» (nova plataforma, nova temporada)
+│   ├── alerts.js          Avisos «Para ver» (nova plataforma, nova temporada)
+│   ├── share.js           Links de partilha (título, lista) e sorteio «Escolhe por mim»
+│   ├── importers.js       Importação do Letterboxd / IMDb / Trakt (CSV, JSON, .zip)
+│   ├── review.js          Estatísticas de «O meu ano»
+│   ├── party.js           Noite de cinema em grupo (votos cifrados via ntfy.sh)
+│   ├── series.js          Acompanhar séries episódio a episódio
+│   └── push.js            Notificações no telemóvel com a app ntfy
 ├── sw.js                  Service worker (interface offline, cache dos cartazes)
 ├── manifest.webmanifest   Manifesto PWA
 ├── icons/                 Ícone da app, logótipo do TMDB

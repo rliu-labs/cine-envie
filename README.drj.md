@@ -60,6 +60,15 @@ Hiya application web katinstalla (PWA), bla serveur, bla compte, bla dépendance
 | 📲 **Mn téléphone l la télé f scan wa7ed** | Scanni b téléphone l QR code li f la télé : katched la clé, réglages w listes dyalek. |
 | 🌗 **Thème fat7 wla ghame9** | Auto, fat7 wla ghame9. |
 | 🔔 **Alertes Nchoufo** | Bandeau kay9ol lik mlli chi titre mn la liste « Nchoufo » kayji l chi plateforme dyalek wla tkharjat lih saison jdida. |
+| 🎲 **Khtar liya nta** | Ma 3reftich chno tchouf? Bouton kaykhtar titre b l7a99 mn les résultats, la liste « Nchoufo » wla li mcha f les plateformes dyalek, m3a « Fikra khra » bach t3awed. |
+| 🎚️ **Filtres ktar** | Lmodda (≤ 1h30, ≤ 2h, ktar mn 2h), l3mer (l ga3 nnas, 7tta 12 wla 16 3am), **ghir fabor** (plateformes fabor b pub wla bla) w khbbi dakchi li chfti. **Machi dyali** f la fiche kaykhrrej titre mn les suggestions. |
+| 🔗 **Partager** | Partagi titre wla la liste « Nchoufo »: menu partage f telephone, lien w QR code f l ordinateur wla tlfaza. Liste mpartagya kat7ell m3a « Zid l Nchoufo ». |
+| 👥 **Soirée m3a s7abi** | Tlfaza katwerri QR code, kol wa7ed kayswipi nfs les titres f telephone dyalo (bla clé bla compte), w li 3jbou l ga3 kaykhrjou « match ». Mchiffri mn tarf l tarf 3la relais ntfy.sh. |
+| 📺 **Tab3 l msalsalat** | Tab3 msalsal episode b episode: episode jay, episodes khassek tchoufhom, calendrier dyal li jayin w alerte m3a kol jdid. |
+| 📲 **Notifications f telephone** | Les alertes (plateforme, saison wla episode jdid) yqdrou ywslou 7tta l telephone b l appli fabor ntfy, bla compte. |
+| 📥 **Import Letterboxd, IMDb, Trakt** | Jib li chfti, les notes w les listes mn fichiers d export dyalhom (.zip Letterboxd, .csv IMDb, .json Trakt): le profil dyal dw9 kaykhdem mn nhar lowel. |
+| 📊 **3ami** | 3amk b les films w les séries: titres li chfti, swaye3 dyal films, note moyenne, decennie li kat3jbek, titres f kol chhar, genres w li 3jbouk ktar. |
+| 🎟️ **F cinéma w qrib** | Les films li kaydouzou daba w li ghadi ykhrjou f cinéma f bladek, 7da les tendances. |
 
 ## Katkhdem f ga3 les écrans
 
@@ -123,7 +132,13 @@ Mn ba3d, kol résultat kayakhod n9ta : +3 3la kol genre bghitih, −6 3la kol ge
 │   ├── tv.js              Mode TV : navigation b la télécommande
 │   ├── qr.js              Kaydir l QR code (bla dépendance)
 │   ├── pair.js            Transfert mchffer mn tilifoun l tilfaza
-│   └── alerts.js          Alertes « Nchoufo » (plateforme jdida, saison jdida)
+│   ├── alerts.js          Alertes « Nchoufo » (plateforme jdida, saison jdida)
+│   ├── share.js           Liens partage (titre, liste) w « Khtar liya nta »
+│   ├── importers.js       Import mn Letterboxd / IMDb / Trakt (CSV, JSON, .zip)
+│   ├── review.js          Statistiques dyal « 3ami »
+│   ├── party.js           Soirée m3a s7abi (votes mchiffrin 3la ntfy.sh)
+│   ├── series.js          Tab3 l msalsalat episode b episode
+│   └── push.js            Notifications f telephone b l appli ntfy
 ├── sw.js                  Service worker (khdama bla internet, cache dyal les affiches)
 ├── manifest.webmanifest   Manifeste PWA
 ├── icons/                 Icône dyal l'appli, logo TMDB

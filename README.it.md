@@ -60,6 +60,15 @@ Scrivi cosa ti va di vedere come lo diresti a un amico, **in italiano, inglese, 
 | 📲 **Dal telefono alla TV con una scansione** | Inquadra col telefono il codice QR mostrato dalla TV: riceve chiave, impostazioni e liste. |
 | 🌗 **Tema chiaro o scuro** | Auto, chiaro o scuro. |
 | 🔔 **Avvisi Da vedere** | Un avviso ti dice quando un titolo della lista «Da vedere» arriva su una delle tue piattaforme o ha una nuova stagione. |
+| 🎲 **Scegli tu** | Non sai decidere? Un pulsante estrae un titolo dai tuoi risultati, dalla lista «Da vedere» o da ciò che va forte sui tuoi servizi, con «Un'altra idea» per estrarre di nuovo. |
+| 🎚️ **Più filtri** | Durata (≤ 1h30, ≤ 2h, oltre 2h), età (per tutti, fino a 12 o 16 anni), **solo gratis** (servizi gratuiti con o senza pubblicità) e nascondi i titoli già visti. **Non fa per me** in una scheda toglie il titolo dai suggerimenti. |
+| 🔗 **Condividi** | Condividi un titolo o la lista «Da vedere»: menu di condivisione sul telefono, link e QR code su computer o TV. Una lista condivisa si apre con «Aggiungi a Da vedere». |
+| 👥 **Serata film in gruppo** | La TV mostra un QR code, ognuno fa swipe sugli stessi titoli dal telefono (senza chiave né account) e quelli che piacciono a tutti diventano un «match». Cifrato end-to-end tramite il relay ntfy.sh. |
+| 📺 **Avanzamento delle serie** | Segui una serie episodio per episodio: prossimo episodio, episodi da recuperare, calendario dei prossimi e avviso per ogni nuovo. |
+| 📲 **Notifiche sul telefono** | Gli avvisi (nuovo servizio, stagione o episodio) possono arrivare anche sul telefono con l'app gratuita ntfy, senza account. |
+| 📥 **Importa da Letterboxd, IMDb, Trakt** | Recupera titoli visti, voti e watchlist dai loro file di esportazione (.zip di Letterboxd, .csv di IMDb, .json di Trakt): il profilo dei gusti funziona dal primo giorno. |
+| 📊 **Il mio anno** | Il tuo anno in film e serie: titoli visti, ore di film, voto medio, decennio preferito, titoli al mese, generi e preferiti. |
+| 🎟️ **Al cinema e prossimamente** | I film in sala e le prossime uscite al cinema nel tuo paese, accanto alle tendenze. |
 
 ## Compatibile con ogni schermo
 
@@ -124,7 +133,13 @@ Il **profilo dei gusti** si aggiunge a questo punteggio: ogni voto dà ai suoi g
 │   ├── tv.js              Modalità TV: navigazione con il telecomando
 │   ├── qr.js              Generatore di QR code (senza dipendenze)
 │   ├── pair.js            Trasferimento cifrato dal telefono alla TV
-│   └── alerts.js          Avvisi «Da vedere» (nuova piattaforma, nuova stagione)
+│   ├── alerts.js          Avvisi «Da vedere» (nuova piattaforma, nuova stagione)
+│   ├── share.js           Link di condivisione (titolo, lista) ed estrazione «Scegli tu»
+│   ├── importers.js       Importazione da Letterboxd / IMDb / Trakt (CSV, JSON, .zip)
+│   ├── review.js          Statistiche del «Mio anno»
+│   ├── party.js           Serata film in gruppo (voti cifrati tramite ntfy.sh)
+│   ├── series.js          Avanzamento delle serie episodio per episodio
+│   └── push.js            Notifiche sul telefono con l'app ntfy
 ├── sw.js                  Service worker (interfaccia offline, cache delle locandine)
 ├── manifest.webmanifest   Manifest PWA
 ├── icons/                 Icona dell'app, logo TMDB
