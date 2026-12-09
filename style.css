@@ -367,3 +367,20 @@ html.tv .share-box .qr { width: min(14rem, 18vw); }
 .hbar .track { height: .8rem; background: var(--bg3); border-radius: 0 4px 4px 0; }
 .hbar .fill { display: block; height: 100%; width: var(--w); background: var(--acc); border-radius: 0 4px 4px 0; }
 .hbar .v { color: var(--mut); text-align: right; }
+
+/* Movie night together: vote card (swipe), results board */
+.surprise-row .btn { text-decoration: none; }
+.party .swipe { --dx: 0px; display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 1rem; padding: .8rem; background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--r); touch-action: pan-y; user-select: none; transform: translateX(var(--dx)) rotate(calc(var(--dx) / 40)); transition: transform .15s; }
+.party .swipe img, .party .swipe .noimg { width: 100%; border-radius: 8px; aspect-ratio: 2 / 3; object-fit: cover; }
+.party .swipe h3 { margin: .2rem 0; }
+.swipe-btns { justify-content: center; margin: 1rem 0; gap: 1rem; }
+.swipe-btns button { min-width: 8rem; font-size: 1.1rem; padding: .7rem 1.2rem; }
+.party-done { font-size: 1.1rem; }
+.party-board h3.match { color: var(--acc); }
+.party-board .guest { display: inline-block; margin: 0 .4rem .2rem 0; padding: .1rem .5rem; border-radius: 999px; background: var(--bg3); }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .6rem; }
+.pcard { display: grid; gap: .2rem; font-size: .85rem; }
+.pcard img, .pcard .noimg { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; }
+.pcard small { color: var(--mut); }
+@media (max-width: 600px) { .party .swipe { grid-template-columns: 1fr; } .party .swipe img, .party .swipe .noimg { max-height: 40vh; width: auto; justify-self: center; } .party .swipe p:last-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: .2rem 0 0; } .party .swipe { padding: .6rem; gap: .5rem; } }
+@media (prefers-reduced-motion: reduce) { .party .swipe { transition: none; } }

@@ -5,6 +5,7 @@ import { resolveTv, setTv, isTv } from './tv.js?v=24';
 import { qrSvg } from './qr.js?v=24';
 import * as pair from './pair.js?v=24';
 import * as alerts from './alerts.js?v=24';
+import * as party from './party.js?v=24';
 import { ERA_KEYS, RELEASES, SORTS, RUNTIMES, AGES, cleanFilters, activeCount, needsDiscover, discoverParams, inRelease, sortItems } from './filters.js?v=24';
 import { readFile, mergeRows, resolve as resolveImport, unzip } from './importers.js?v=24';
 import { yearStats, seenYears, missingRuntime } from './review.js?v=24';
@@ -440,7 +441,7 @@ async function viewMood() {
         <button class="primary">${t('find')}</button>
       </form>
       <p class="hint" id="voiceMsg" role="status" hidden></p>
-      <div class="row surprise-row"><button type="button" id="surpriseBtn">🎲 ${t('surprise')}</button></div>
+      <div class="row surprise-row"><button type="button" id="surpriseBtn">🎲 ${t('surprise')}</button><a class="btn" href="#party" id="partyBtn">👥 ${t('partyBtn')}</a></div>
       <div class="chips" id="presets" ${isTitle ? 'hidden' : ''}>${presets.map((p) => `<button type="button" class="chip" data-q="${esc(p)}">${esc(p)}</button>`).join('')}</div>
     </section>
     <div id="moodOut"></div>`;
@@ -689,6 +690,7 @@ async function runMood(q) {
     };
     const take = (items) => { const sel = items.slice(0, 30); sel.forEach((it) => used.add(store.itemKey(it))); return sel; };
     const first = take(ranked());
+    lastResults = first;
 
     const summary = [
       moods.length ? `${t('mood')} <b>${esc(moods.join(', '))}</b>` : '',
@@ -712,6 +714,161 @@ async function runMood(q) {
     pagedGrid(out, first, next, (it) => ({ why: it._why }), `<p class="hint">${t('understood')} ${summary || t('nothing')}.</p>`);
   } catch (e) { out.innerHTML = errorBox(e); }
 }
+
+// ---------- Movie night with several people (see party.js) ----------
+let lastResults = []; // the last mood search results: the default titles of a movie night
+let partyStop = null;
+const PARTY_KEY = 'cine.party';
+const partyBase = () => location.origin + location.pathname;
+const miniCard = (it, label) => `
+  <div class="pcard">${it.poster_path ? `<img loading="lazy" src="${esc(`${api.IMG}w185${it.poster_path}`)}" alt="">` : `<div class="noimg">${esc(it.title)}</div>`}
+    <strong>${esc(it.title)}</strong><small>${esc(label)}</small></div>`;
+// Participants, matches and the most liked titles. On the host screen the posters open the title page.
+function drawBoard(el, st, canOpen) {
+  if (!el) return;
+  const n = st.guests.length;
+  const people = n ? `<p class="hint">${esc(t('partyPeople')(n))} ${st.guests.map((g) => `<span class="guest">${esc(g.name || t('partyGuest'))} ${g.done ? '✔' : `${g.voted}/${st.deck.length}`}</span>`).join(' ')}</p>` : `<p class="hint">${t('partyWaiting')}</p>`;
+  const show = (list) => (canOpen ? `<div class="grid">${list.map((it) => card(it, { why: t('partyLikes')(it.likes, n) })).join('')}</div>`
+    : `<div class="pgrid">${list.map((it) => miniCard(it, t('partyLikes')(it.likes, n))).join('')}</div>`);
+  el.innerHTML = `${people}
+    ${st.matches.length ? `<h3 class="match">🎉 ${t('partyMatch')}</h3>${show(st.matches.slice(0, 6))}` : ''}
+    ${st.ranked.length ? `<h3>${t('partyTop')}</h3>${show(st.ranked.filter((it) => !st.matches.includes(it)).slice(0, 8))}` : ''}`;
+}
+
+async function viewPartyHost(fresh = false) {
+  document.querySelectorAll('nav a').forEach((a) => a.classList.remove('on'));
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(PARTY_KEY) || 'null'); } catch { /* new party */ }
+  if (!s?.topic || fresh) {
+    view.innerHTML = `<section class="panel"><h2>👥 ${t('partyTitle')}</h2>${skeleton(t('loading'), 4)}</section>`;
+    try {
+      // The titles: the last search results, otherwise popular titles matching the filters and services.
+      const keep = keepFn();
+      const list = store.getList();
+      const ok = (it) => keep(it) && list[store.itemKey(it)]?.status !== 'seen';
+      let items = lastResults.filter(ok);
+      if (items.length < 6) {
+        const type = store.getMediaType();
+        const lists = await Promise.all((type === 'all' ? ['movie', 'tv'] : [type]).map((ty) => api.discover(ty, discoverParams(ty, getFilters(), { sort_by: 'popularity.desc', 'vote_count.gte': 300 }, new Date(), api.getRegion()))));
+        items = lists.flat().filter(ok).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+      }
+      if (!items.length) { view.innerHTML = `<section class="panel"><h2>👥 ${t('partyTitle')}</h2><p>${t('surpriseNone')}</p></section>`; return; }
+      s = party.newParty();
+      await party.post(s, { k: 'deck', items: items.slice(0, 20).map(party.deckItem) });
+      sessionStorage.setItem(PARTY_KEY, JSON.stringify(s));
+    } catch (e) { view.innerHTML = `<section class="panel"><h2>👥 ${t('partyTitle')}</h2>${errorBox(e)}</section>`; return; }
+    if (location.hash !== '#party') return;
+  }
+  const link = party.partyLink(partyBase(), s);
+  view.innerHTML = `
+    <section class="panel party-host">
+      <h2>👥 ${t('partyTitle')}</h2>
+      <div class="pairbox">
+        <div class="qr">${qrSvg(link, { label: t('partyTitle') })}</div>
+        <div>
+          <ol>${t('partySteps').map((x) => `<li>${x}</li>`).join('')}</ol>
+          <p class="hint share-url">${esc(link)}</p>
+          <div class="row"><a class="btn" href="#party=${esc(s.topic)}.${esc(s.secret)}" id="voteHere">🗳️ ${t('partyVoteHere')}</a><button type="button" id="newParty">🔄 ${t('partyNew')}</button></div>
+        </div>
+      </div>
+      <div id="partyBoard" class="party-board" aria-live="polite"><p class="hint">${t('partyWaiting')}</p></div>
+    </section>`;
+  $('#newParty').addEventListener('click', () => { partyStop?.(); partyStop = null; viewPartyHost(true); });
+  partyStop?.();
+  partyStop = party.follow(s, (msgs) => drawBoard($('#partyBoard'), party.tally(msgs), api.hasCredential()));
+}
+
+// Guest page (opened from the QR code): needs no TMDB key.
+function viewPartyGuest(s) {
+  document.querySelectorAll('nav a').forEach((a) => a.classList.remove('on'));
+  const whoKey = `cine.partyWho.${s.topic}`;
+  const votesKey = `cine.partyVotes.${s.topic}`;
+  let who = sessionStorage.getItem(whoKey);
+  if (!who) { who = `g-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem(whoKey, who); }
+  let saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem(votesKey) || '{}'); } catch { /* none */ }
+  const likes = new Set(saved.likes || []);
+  const nopes = new Set(saved.nopes || []);
+  let name = localStorage.getItem('cine.partyName') || '';
+  let joined = !!saved.joined;
+  let deck = [];
+  let timer = 0;
+  view.innerHTML = `
+    <section class="panel party">
+      <h2>👥 ${t('partyTitle')}</h2>
+      <div id="partyStage"><p class="hint">${t('partyNoDeck')}</p></div>
+      <div id="partyBoard" class="party-board" aria-live="polite"></div>
+    </section>`;
+  const sendVotes = () => {
+    clearTimeout(timer);
+    sessionStorage.setItem(votesKey, JSON.stringify({ likes: [...likes], nopes: [...nopes], joined }));
+    party.post(s, { k: 'votes', who, name, likes: [...likes], nopes: [...nopes], done: !!deck.length && deck.every((it) => likes.has(party.itemKey(it)) || nopes.has(party.itemKey(it))) }).catch(() => {});
+  };
+  const next = () => deck.find((it) => !likes.has(party.itemKey(it)) && !nopes.has(party.itemKey(it)));
+  const vote = (it, yes) => {
+    const k = party.itemKey(it);
+    (yes ? likes : nopes).add(k);
+    // Several votes go in one message (the relay limits requests); the last one goes at once.
+    clearTimeout(timer);
+    if (next()) timer = setTimeout(sendVotes, 1500); else sendVotes();
+    stage();
+  };
+  function stage() {
+    const box = $('#partyStage');
+    if (!box) return;
+    if (!joined) {
+      box.innerHTML = `<form id="partyJoin" class="row"><input id="partyName" maxlength="30" placeholder="${esc(t('partyNamePh'))}" value="${esc(name)}" autocomplete="given-name"><button class="primary">${t('partyGo')}</button></form><p class="hint">${t('partyHint')}</p>`;
+      $('#partyJoin').addEventListener('submit', (e) => {
+        e.preventDefault();
+        name = $('#partyName').value.trim().slice(0, 30);
+        localStorage.setItem('cine.partyName', name);
+        joined = true; sendVotes(); stage();
+      });
+      return;
+    }
+    if (!deck.length) { box.innerHTML = `<p class="hint">${t('partyNoDeck')}</p>`; return; }
+    const it = next();
+    if (!it) { box.innerHTML = `<p class="party-done">🎬 ${t('partyDone')}</p>`; return; }
+    const done = deck.length - deck.filter((x) => !likes.has(party.itemKey(x)) && !nopes.has(party.itemKey(x))).length;
+    box.innerHTML = `
+      <p class="hint">${esc(t('partyProgress')(done + 1, deck.length))}</p>
+      <article class="swipe" id="swipeCard" tabindex="-1">
+        ${it.poster_path ? `<img src="${esc(`${api.IMG}w500${it.poster_path}`)}" alt="" draggable="false">` : `<div class="noimg">${esc(it.title)}</div>`}
+        <div class="swipe-meta"><h3>${esc(it.title)} <small>${esc(it.date.slice(0, 4))}</small></h3>
+          ${it.vote_average ? `<p class="hint">★ ${it.vote_average.toFixed(1)}</p>` : ''}<p>${esc(it.overview)}</p></div>
+      </article>
+      <div class="row swipe-btns"><button type="button" id="voteNo" class="no">👎 ${t('partyNo')}</button><button type="button" id="voteYes" class="primary yes">👍 ${t('partyYes')}</button></div>`;
+    $('#voteNo').addEventListener('click', () => vote(it, false));
+    $('#voteYes').addEventListener('click', () => vote(it, true));
+    // Swipe with a finger (or the mouse): right = yes, left = no.
+    const c = $('#swipeCard');
+    let x0 = null;
+    c.addEventListener('pointerdown', (e) => { x0 = e.clientX; c.setPointerCapture?.(e.pointerId); });
+    c.addEventListener('pointermove', (e) => { if (x0 !== null) c.style.setProperty('--dx', `${e.clientX - x0}px`); });
+    const end = (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0; x0 = null; c.style.setProperty('--dx', '0px');
+      if (Math.abs(dx) > 80) vote(it, dx > 0);
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', () => { x0 = null; c.style.setProperty('--dx', '0px'); });
+  }
+  stage();
+  partyStop?.();
+  partyStop = party.follow(s, (msgs) => {
+    const st = party.tally(msgs);
+    const had = deck.length;
+    deck = st.deck;
+    if (!had && deck.length) stage();
+    drawBoard($('#partyBoard'), st, false);
+  });
+}
+document.addEventListener('keydown', (e) => {
+  // Phone / computer keyboard on the vote card: ← no, → yes (with a remote, arrows move the focus).
+  if (isTv() || !$('#swipeCard') || e.target.closest?.('input, textarea, select')) return;
+  if (e.key === 'ArrowRight') $('#voteYes')?.click();
+  if (e.key === 'ArrowLeft') $('#voteNo')?.click();
+});
 
 // ---------- "Trending" view ----------
 let trendType = 'all';
@@ -1233,7 +1390,7 @@ async function checkAlerts() {
 }
 
 // ---------- Navigation ----------
-const ROUTES = { '#mood': viewMood, '#trending': viewTrending, '#genres': viewGenres, '#lists': viewLists, '#settings': viewSettings };
+const ROUTES = { '#mood': viewMood, '#trending': viewTrending, '#genres': viewGenres, '#lists': viewLists, '#settings': viewSettings, '#party': () => viewPartyHost() };
 // Addresses from before v0.16 (French route names), kept so that bookmarks and installed apps still work.
 const LEGACY_ROUTES = { '#envie': '#mood', '#tendances': '#trending', '#listes': '#lists', '#reglages': '#settings' };
 // Clickjacking guard: GitHub Pages cannot send frame-ancestors / X-Frame-Options headers (and CSP
@@ -1248,6 +1405,9 @@ function route() {
   const renamed = LEGACY_ROUTES[location.hash] || location.hash.replace(/^#personne\//, '#person/');
   if (renamed !== location.hash) history.replaceState(null, '', renamed);
   stopListen?.(); stopListen = null;
+  partyStop?.(); partyStop = null;
+  const guest = party.parseParty(location.hash);
+  if (guest) { viewPartyGuest(guest); window.scrollTo(0, 0); return; }
   const p = pair.parsePair(location.hash);
   renderAlerts();
   if (p) { viewPair(p); window.scrollTo(0, 0); return; }
